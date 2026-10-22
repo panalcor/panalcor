@@ -295,18 +295,6 @@ if('serviceWorker' in navigator){
 </head>
 <body>
 
-<!-- LOGIN -->
-<div class="login-screen" id="loginScreen">
-  <div class="login-box">
-    <div style="font-size:2.4rem;margin-bottom:12px">📅</div>
-    <h2>GESTIÓN DE TURNOS</h2>
-    <div class="login-sub">PANALCOR S.L. · Acceso restringido</div>
-    <input type="password" id="pwInput" placeholder="Contraseña" onkeydown="if(event.key==='Enter')login()">
-    <button class="login-btn" onclick="login()">ENTRAR</button>
-    <div class="login-err" id="loginErr">❌ Contraseña incorrecta</div>
-  </div>
-</div>
-
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="back-btn" onclick="window.location.href='./panalcor_inicio.html'">← Inicio</button>
@@ -314,7 +302,6 @@ if('serviceWorker' in navigator){
     <div class="topbar-title">GESTIÓN DE TURNOS</div>
     <div class="topbar-sub">PANALCOR S.L.</div>
   </div>
-  <button class="logout-btn" onclick="logout()">Cerrar sesión</button>
 </div>
 
 <!-- TABS -->
@@ -729,29 +716,6 @@ const FB_CFG = {
 if (!firebase.apps.length) firebase.initializeApp(FB_CFG);
 const DB  = firebase.database();
 const REF = DB.ref('turnos');
-
-// ════════════════════════════════════════════
-//  AUTH
-// ════════════════════════════════════════════
-const PW_KEY = 'adminPwd';
-function getPwd(){ return localStorage.getItem(PW_KEY) || 'admin'; }
-function login(){
-  const v = document.getElementById('pwInput').value;
-  if(v === getPwd()){
-    sessionStorage.setItem('turnosAuth','1');
-    localStorage.setItem('adminSession', Date.now());
-    document.getElementById('loginScreen').style.display = 'none';
-    initApp();
-  } else {
-    document.getElementById('loginErr').style.display = 'block';
-    document.getElementById('pwInput').value = '';
-  }
-}
-function logout(){
-  document.getElementById('loginScreen').style.display = 'flex';
-  document.getElementById('pwInput').value = '';
-  document.getElementById('loginErr').style.display = 'none';
-}
 
 // ════════════════════════════════════════════
 //  STATE
@@ -2461,18 +2425,7 @@ function limpiarTurnosDesde(){
 let toastT;
 function showToast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2500); }
 
-function _adminSessionValida(){
-  var t = parseInt(localStorage.getItem('adminSession') || 0);
-  return t > 0 && (Date.now() - t) < 8 * 3600 * 1000;
-}
-window.addEventListener('DOMContentLoaded',()=>{
-  if(sessionStorage.getItem('turnosAuth')==='1' || _adminSessionValida()){
-    document.getElementById('loginScreen').style.display='none';
-    initApp();
-  } else {
-    document.getElementById('pwInput').focus?.();
-  }
-});
+window.addEventListener('DOMContentLoaded', initApp);
 </script>
 <script src="session_tracker.js"></script>
 </body>

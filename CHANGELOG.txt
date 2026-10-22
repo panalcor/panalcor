@@ -6,6 +6,10 @@ Formato: v1.MINOR.PATCH
 
 =====================================
 
+v1.6.1069 — 2026-10-23
+  - turnos.html: se quita la pantalla de contraseña (solo se llega desde
+    admin) y el botón "Cerrar sesión"; la página abre directamente.
+
 v1.6.1059 — 2026-10-07
   - preventivo.html: el informe imprimible usa las mismas etiquetas de
     estado que el de admin (CORRECTO EN FECHA / CORRECTO RETRASADO /
