@@ -6,6 +6,18 @@ Formato: v1.MINOR.PATCH
 
 =====================================
 
+v1.7.1079 — 2026-12-05
+  - libro_maquina.html (NUEVA): libro de máquina A4 imprimible por equipo
+    para inspecciones (RD 1215/1997, UNE-EN 13460). 11 apartados:
+    identificación, documentación legal con semáforo, componentes y
+    repuestos consumidos, plan preventivo, cumplimiento mes a mes,
+    revisiones de seguridad, OCA/calibraciones, historial de averías con
+    firma, modificaciones, personal autorizado y control de ediciones.
+    Datos propios en maquinas/{id}/libro; lo legal se comparte con
+    fichas_maquinas/{id}.
+  - Botón "📘 Libro" en maquinas_admin.html, semáforo OCA de admin.html
+    e historial_maquina.html.
+
 v1.6.1069 — 2026-10-23
   - turnos.html: se quita la pantalla de contraseña (solo se llega desde
     admin) y el botón "Cerrar sesión"; la página abre directamente.

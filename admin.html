@@ -4211,6 +4211,7 @@ function ocaRender() {
       + '</div>'
       + '<span style="font-size:.75rem;font-weight:700;color:'+col+';white-space:nowrap">'+txt+'</span>'
       + '<button onclick="abrirFichaMaq(\''+escHtml(i.m.id)+'\',\''+escHtml((i.m.n||'').replace(/'/g,"\\'"))+'\')" style="background:rgba(240,192,64,.1);border:1px solid rgba(240,192,64,.3);color:#f0c040;border-radius:7px;padding:5px 12px;cursor:pointer;font-family:\'Barlow\',sans-serif;font-size:.78rem;font-weight:700;white-space:nowrap;flex-shrink:0">📋 Ficha</button>'
+      + '<a href="libro_maquina.html?maq='+encodeURIComponent(i.m.id)+'" target="_blank" style="background:rgba(52,152,219,.1);border:1px solid rgba(52,152,219,.35);color:#8ec9f5;border-radius:7px;padding:5px 12px;font-family:\'Barlow\',sans-serif;font-size:.78rem;font-weight:700;white-space:nowrap;flex-shrink:0;text-decoration:none">📘 Libro</a>'
       + '</div>';
   }).join('');
 }

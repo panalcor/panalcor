@@ -252,6 +252,7 @@ if('serviceWorker' in navigator){
       <div class="detail-mid" id="dName"></div>
       <div class="detail-tags" id="dTags"></div>
     </div>
+    <button onclick="if(maqActual)window.open('libro_maquina.html?maq='+encodeURIComponent(maqActual.id),'_blank')" title="Libro de máquina imprimible" style="background:rgba(201,162,39,0.12);border:1px solid rgba(201,162,39,0.4);color:#f0c040;border-radius:8px;padding:0 12px;height:34px;cursor:pointer;font-family:inherit;font-weight:700;font-size:.8rem;margin-right:8px;white-space:nowrap">📘 Libro</button>
     <button class="close-btn" onclick="closeDetail()">✕</button>
   </div>
 
