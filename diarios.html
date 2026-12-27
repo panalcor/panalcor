@@ -519,6 +519,8 @@ function turnoDe(k, ds){
   return getWeekShifts(wMon)[k];
 }
 function ausenteEn(k, ds){
+  var m = Array.isArray(S.mecanicos) ? S.mecanicos[+k] : S.mecanicos[k];
+  if(m && m.ultimoDia && ds > m.ultimoDia) return true;   // ya no trabaja aquí
   var e = diaMec(ds, k).estado;
   if(e && e !== 'normal') return true;
   var r = Object.values(S.ausencias || {});

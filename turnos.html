@@ -760,6 +760,9 @@ let weekEditMonday = null;
 //  FIREBASE SYNC
 // ════════════════════════════════════════════
 // Normalize mechanic name for comparison (uppercase, strip trailing dots)
+// Baja voluntaria: se pone en admin → Personal (último día incluido)
+function yaNoEsta(k, ds){ const f = S.mecanicos[k]?.ultimoDia; return !!f && ds > f; }
+function ddmm(f){ return f.slice(8)+'/'+f.slice(5,7); }
 function normMecName(n){ return (n||'').toUpperCase().replace(/\.+\s*$/,'').trim(); }
 
 // Read /config/mecanicos (global array) and auto-add extras to S.mecanicos (IDs 6+)
@@ -1037,7 +1040,8 @@ function goToToday(){ windowOffsetWeeks = 0; renderCalendar(); }
 function updateHeaders(){
   for(let i=1;i<=5;i++){
     const el = document.getElementById('th'+i);
-    if(el) el.textContent = S.mecanicos[String(i)]?.nombre || 'Mec '+i;
+    const fin = S.mecanicos[String(i)]?.ultimoDia;
+    if(el) el.textContent = (S.mecanicos[String(i)]?.nombre || 'Mec '+i) + (fin ? ' (hasta '+ddmm(fin)+')' : '');
   }
 }
 
@@ -1099,6 +1103,7 @@ function renderCalendar(){
       for(let i=0; i<7; i++){
         const d = new Date(wMon); d.setDate(wMon.getDate()+i);
         const ds = toDS(d);
+        if(yaNoEsta(k, ds)) continue;
         const dayData = S.dias[ds]?.[k] || {};
         const estado  = dayData.estado || 'normal';
         const storedT = dayData.turno;
@@ -1139,6 +1144,7 @@ function renderCalendar(){
     // User covers MAÑ if mechanics = 0, so real alert = TAR or NOC = 0.
     let manCount=0, tarCount=0, nocCount=0;
     for(let mId=1;mId<=5;mId++){
+      if(yaNoEsta(String(mId), toDS(wMon))) continue;
       const t=shifts[String(mId)];
       if(t==='mañana') manCount++;
       else if(t==='tarde') tarCount++;
@@ -1165,6 +1171,12 @@ function renderCalendar(){
       const k   = String(mId);
       const t   = effectiveTurno[k];
       const excs = excByMec[k];
+      if(yaNoEsta(k, toDS(wMon))){
+        const tdFin = document.createElement('td');
+        tdFin.innerHTML = '<div class="week-cell" style="opacity:0.3">—</div>';
+        tr.appendChild(tdFin);
+        continue;
+      }
 
       // Estado efectivo de la semana: si todos los días L-V tienen el mismo estado, mostrarlo
       const estadosCounts = {};
@@ -1213,6 +1225,7 @@ function renderCalendar(){
             onclick="openWeekModal('${k}','${toDS(wMon)}')">
         ${mainBadge}
         ${excHtml}
+        ${yaNoEsta(k, toDS(wSun)) ? `<div style="font-size:0.6rem;color:#c39bd3;font-weight:700">ÚLTIMO ${ddmm(S.mecanicos[k].ultimoDia)}</div>` : ''}
       </div>`;
       tr.appendChild(td);
     }
@@ -1575,6 +1588,7 @@ function addSabado(){
     _limpiarTurnosForm('sab');
     return;
   }
+  if(mecs.some(m=>yaNoEsta(String(m), fecha))){ showToast('⚠️ Has marcado a alguien que ya no trabaja ese día'); return; }
   const prev = S.sabados[fecha]?.mecanicos||[];
   const entrada = { ...(S.sabados[fecha]||{}), mecanicos:[...new Set([...prev,...mecs])] };
   const tur = _leerTurnosForm('sab');
@@ -1648,6 +1662,7 @@ function addFestivo(){
   const mecs = [];
   getAllMecIds().forEach(k=>{ const cb=document.getElementById('festCb'+k); if(cb?.checked) mecs.push(+k); });
   if(!mecs.length){ showToast('Selecciona al menos un mecánico'); return; }
+  if(mecs.some(m=>yaNoEsta(String(m), fecha))){ showToast('⚠️ Has marcado a alguien que ya no trabaja ese día'); return; }
   const prev = S.festivos[fecha]?.mecanicos||[];
   const fEntrada = { ...(S.festivos[fecha]||{}), mecanicos:[...new Set([...prev,...mecs])] };
   const turF = _leerTurnosForm('fest');
@@ -1908,7 +1923,12 @@ function renderConfig(){
   }
 }
 function saveNombres(){
-  for(let i=1;i<=5;i++){ const k=String(i); const v=document.getElementById('nomMec'+k)?.value.trim(); if(v) S.mecanicos[k].nombre=v; }
+  for(let i=1;i<=5;i++){
+    const k=String(i); const v=document.getElementById('nomMec'+k)?.value.trim(); if(!v) continue;
+    // Otra persona en el mismo puesto: la baja del anterior no le afecta
+    if(normMecName(v) !== normMecName(S.mecanicos[k].nombre) && S.mecanicos[k].ultimoDia){ delete S.mecanicos[k].ultimoDia; DB.ref('turnos/bajas/'+k).remove(); }
+    S.mecanicos[k].nombre=v;
+  }
   fbSet('mecanicos',S.mecanicos); updateHeaders(); showToast('Nombres guardados');
 }
 function saveRotacion(){
@@ -2293,6 +2313,7 @@ function printCalendario(){
     const grupos = { mañana:[], tarde:[], noche:[], st:[], ausente:[] };
     [1,2,3,4,5].forEach(i => {
       const k = String(i);
+      if(yaNoEsta(k, toDS(wMon))) return;
       const nombre = mecNames[k];
       const estado = getEstadoSemana(k, wMon);
       if(estado !== 'normal'){
@@ -2386,6 +2407,7 @@ function asignarSTDesde(){
       const ds = toDS(d);
       if(!S.dias[ds]) S.dias[ds] = {};
       mecIds.forEach(k => {
+        if(yaNoEsta(k, ds)) return;
         if(!S.dias[ds][k]) S.dias[ds][k] = { estado:'normal', nota:'' };
         S.dias[ds][k].turno = 'st';
         asignados++;

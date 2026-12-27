@@ -6,6 +6,17 @@ Formato: v1.MINOR.PATCH
 
 =====================================
 
+v1.8.1099 — 2026-12-27
+  - admin.html → Mecánicos → Personal: nuevo estado "BAJA VOLUNTARIA (pide
+    la cuenta)" con el último día de trabajo. Quita de Turnos lo posterior
+    (días, ausencias, sábados, festivos), guardando copia para deshacerlo
+    al volver a ACTIVO. Sigue en las listas y con acceso hasta ese día.
+  - turnos.html: el mecánico aparece "hasta dd/mm" y deja de contar en la
+    cobertura después. diarios.html y preventivo.html tampoco le asignan
+    nada tras su último día.
+  - admin.html: con el acceso automático el dashboard se quedaba a medias
+    porque arrancaba antes de cargar toda la página.
+
 v1.8.1089 — 2026-12-27
   - intervencion.html (NUEVA): hoja de intervención en máquina para
     rellenar en tablet o imprimir en A4 y pasarla después. Las averías se

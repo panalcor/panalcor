@@ -3531,7 +3531,7 @@ async function rellenarMesVencido(hastaHoy) {
     : `¿Rellenar mes vencido ${mesesN[month]} ${year}?\n\nLas tareas sin marcar por el mecánico se completarán automáticamente con su fecha planificada.`)) return;
 
   // Leer plan publicado, completados y turnos (para saber quién estaba ausente) de Firebase
-  let planTareas = [], completados = {}, diasFB = {}, ausenciasFB = {}, mecNombreAId = {};
+  let planTareas = [], completados = {}, diasFB = {}, ausenciasFB = {}, mecNombreAId = {}, mecFin = {};
   try {
     const [snapPlan, snapComp, snapTurnos] = await Promise.all([
       _DB.ref(`preventivo_plan/${mk}`).once('value'),
@@ -3543,7 +3543,7 @@ async function rellenarMesVencido(hastaHoy) {
     const td = snapTurnos.val() || {};
     diasFB = td.dias || {};
     ausenciasFB = td.ausencias || {};
-    Object.entries(td.mecanicos || {}).forEach(([id, m]) => { if(m && m.nombre) mecNombreAId[m.nombre] = id; });
+    Object.entries(td.mecanicos || {}).forEach(([id, m]) => { if(m && m.nombre){ mecNombreAId[m.nombre] = id; if(m.ultimoDia) mecFin[id] = m.ultimoDia; } });
   } catch(e) {
     alert('⚠️ Error al leer Firebase: ' + e.message); return;
   }
@@ -3552,6 +3552,7 @@ async function rellenarMesVencido(hastaHoy) {
   function _mecAusenteEn(nombreMec, ds) {
     const mecId = mecNombreAId[nombreMec];
     if(!mecId) return false;
+    if(mecFin[mecId] && ds > mecFin[mecId]) return true;
     const dayEntry = diasFB[ds]?.[mecId];
     if(dayEntry) {
       if(AUSENTES_ESTADO.includes(dayEntry.estado)) return true;
@@ -3663,6 +3664,7 @@ async function _completarFechasMes(year, month) {
   const mk = mesKey(year, month);
 
   // Cargar ausencias/dias de Firebase para saber libranzas
+  const mecFin = {};
   let diasFB = {}, ausenciasFB = {};
   try {
     const snap = await _DB.ref('turnos').once('value');
@@ -3678,7 +3680,7 @@ async function _completarFechasMes(year, month) {
   try {
     const snap2 = await _DB.ref('turnos/mecanicos').once('value');
     const d2 = snap2.val() || {};
-    MEC_IDS.forEach(k => { mecNombres[d2[k]?.nombre || k] = k; });
+    MEC_IDS.forEach(k => { mecNombres[d2[k]?.nombre || k] = k; if(d2[k]?.ultimoDia) mecFin[k] = d2[k].ultimoDia; });
   } catch(e) {}
 
   const asig = ST.asig();
@@ -3709,6 +3711,7 @@ async function _completarFechasMes(year, month) {
   const AUSENTES_ESTADO = ['vacaciones','baja','sancion','asunto','guardia'];
 
   function mecIsOffOn(mecId, ds) {
+    if(mecFin[mecId] && ds > mecFin[mecId]) return true;
     // Check manual override in dias
     const dayEntry = diasFB[ds]?.[mecId];
     if(dayEntry) {
@@ -4051,7 +4054,9 @@ async function calcularAutoAsig(){
   });
 
   // Todos los mecánicos entran siempre en el reparto, ausentes o no
-  const mecActivos = [...mecIds];
+  // ...salvo quien se va de la empresa antes de que acabe el mes
+  const finMes = `${anio}-${String(mes).padStart(2,'0')}-${String(ultimoDia.getDate()).padStart(2,'0')}`;
+  const mecActivos = mecIds.filter(k => !(mecanicos[k]?.ultimoDia && mecanicos[k].ultimoDia < finMes));
 
   // Enero: excluir máquinas ya asignadas desde diciembre (vienen de pendiente)
   const maquinasTodas = [...MAQUINAS].filter(m => !pendienteDic[m]);

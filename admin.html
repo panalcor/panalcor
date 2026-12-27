@@ -537,9 +537,13 @@ if('serviceWorker' in navigator){
         </div>
         <div>
           <label style="font-size:0.72rem;color:rgba(255,255,255,0.5);display:block;margin-bottom:4px">ESTADO</label>
-          <select id="pmEstado" style="width:100%;background:var(--navy-deep);border:1px solid rgba(255,255,255,0.2);border-radius:7px;padding:8px 10px;color:#fff;font-family:Barlow,sans-serif;font-size:0.88rem">
-            <option>ACTIVO</option><option>BAJA</option><option>DESPEDIDO</option>
+          <select id="pmEstado" onchange="verUltimoDia()" style="width:100%;background:var(--navy-deep);border:1px solid rgba(255,255,255,0.2);border-radius:7px;padding:8px 10px;color:#fff;font-family:Barlow,sans-serif;font-size:0.88rem">
+            <option>ACTIVO</option><option>BAJA</option><option>DESPEDIDO</option><option value="BAJA VOLUNTARIA">BAJA VOLUNTARIA (pide la cuenta)</option>
           </select>
+        </div>
+        <div id="pmUltimoWrap" style="display:none">
+          <label style="font-size:0.72rem;color:#c39bd3;display:block;margin-bottom:4px">ÚLTIMO DÍA DE TRABAJO *</label>
+          <input id="pmUltimo" type="date" style="width:100%;background:var(--navy-deep);border:1px solid rgba(155,89,182,0.6);border-radius:7px;padding:8px 10px;color:#fff;font-family:Barlow,sans-serif">
         </div>
         <div>
           <label style="font-size:0.72rem;color:rgba(255,255,255,0.5);display:block;margin-bottom:4px">CONTRASEÑA APP</label>
@@ -1444,8 +1448,11 @@ const STORAGE = firebase.storage();
     var appEl=document.getElementById('app');
     if(loginEl) loginEl.style.display='none';
     if(appEl)   appEl.style.display='block';
-    // Diferir initApp para que let/const del script esten inicializados
-    setTimeout(function(){ try{initApp();}catch(e){console.error('initApp:',e);} }, 0);
+    // Diferir initApp hasta que estén cargados todos los scripts de la página
+    // (con setTimeout se ejecutaba antes y fallaban las funciones definidas más abajo)
+    var arrancar=function(){ try{initApp();}catch(e){console.error('initApp:',e);} };
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', arrancar);
+    else setTimeout(arrancar, 0);
   }
 })();
 
@@ -1487,6 +1494,7 @@ function getTurnos(){
 let charts = {};
 
 function initApp(){
+  revisarBajasVencidas();
   initCostoHoraField();
   renderDashboard();
   cargarMecanicosParaRec();
@@ -5126,6 +5134,123 @@ const PERSONAL_DEFAULT = [
 
 let personalData = [];
 
+// ── Baja voluntaria: último día de trabajo ──
+function _hoyISO(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function _normNom(n){ return (n||'').toUpperCase().replace(/\.+\s*$/,'').trim(); }
+function _fechaCorta(f){ return f ? f.split('-').reverse().join('/') : ''; }
+// Sigue siendo activo hasta su último día incluido
+function personalActivo(m){ return m.estado==='ACTIVO' || (m.estado==='BAJA VOLUNTARIA' && (m.ultimoDia||'') >= _hoyISO()); }
+function verUltimoDia(){
+  document.getElementById('pmUltimoWrap').style.display = document.getElementById('pmEstado').value==='BAJA VOLUNTARIA' ? '' : 'none';
+}
+
+/* Calcula los cambios en turnos al marcar el último día de un mecánico.
+   Si había una baja anterior, primero la deshace (copia en turnos/bajas/{id}).
+   ultimoDia = null → solo deshacer. No escribe nada: devuelve {cambios, n, ids}. */
+function calcularBajaTurnos(T, nombre, ultimoDia){
+  var copia = function(o){ return JSON.parse(JSON.stringify(o)); };
+  var mecs = T.mecanicos || {}, dias = copia(T.dias||{}), aus = copia(T.ausencias||{}), sab = copia(T.sabados||{}), fest = copia(T.festivos||{});
+  var ids = Object.keys(mecs).filter(function(k){ return mecs[k] && _normNom(mecs[k].nombre)===_normNom(nombre); });
+  var tocado = {}, cambios = {}, n = {dias:0, ausencias:0, sabados:0, festivos:0};
+  ids.forEach(function(k){
+    var previa = (T.bajas||{})[k], q = previa && previa.quitado || {};
+    // 1) deshacer la baja anterior
+    Object.keys(q.dias||{}).forEach(function(ds){
+      if(!dias[ds]) dias[ds] = {};
+      if(!dias[ds][k]){ dias[ds][k] = q.dias[ds]; tocado['dias/'+ds+'/'+k] = 1; }
+    });
+    Object.keys(q.ausencias||{}).forEach(function(id){ aus[id] = q.ausencias[id]; tocado['ausencias/'+id] = 1; });
+    [['sabados', sab, q.sabados], ['festivos', fest, q.festivos]].forEach(function(g){
+      Object.keys(g[2]||{}).forEach(function(ds){
+        var e = g[1][ds];
+        if(!e){ g[1][ds] = g[2][ds]; }
+        else {
+          var l = e.mecanicos || [];
+          if(l.map(String).indexOf(k) === -1) e.mecanicos = l.concat(+k);
+          if(!e.turnos && g[2][ds].turnos) e.turnos = g[2][ds].turnos;
+        }
+        tocado[g[0]+'/'+ds] = 1;
+      });
+    });
+    if(!ultimoDia){
+      if(mecs[k].ultimoDia) cambios['mecanicos/'+k+'/ultimoDia'] = null;
+      if(previa) cambios['bajas/'+k] = null;
+      return;
+    }
+    // 2) quitar todo lo posterior al último día
+    var quitado = {dias:{}, ausencias:{}, sabados:{}, festivos:{}};
+    Object.keys(dias).forEach(function(ds){
+      if(ds > ultimoDia && dias[ds] && dias[ds][k]){ quitado.dias[ds] = dias[ds][k]; delete dias[ds][k]; tocado['dias/'+ds+'/'+k] = 1; n.dias++; }
+    });
+    Object.keys(aus).forEach(function(id){
+      var a = aus[id]; if(!a || String(a.mecId) !== k || a.hasta <= ultimoDia) return;
+      quitado.ausencias[id] = copia(a);
+      if(a.desde > ultimoDia) delete aus[id]; else a.hasta = ultimoDia;
+      tocado['ausencias/'+id] = 1; n.ausencias++;
+    });
+    [['sabados', sab], ['festivos', fest]].forEach(function(g){
+      Object.keys(g[1]).forEach(function(ds){
+        var e = g[1][ds], l = e && e.mecanicos || [];
+        if(ds <= ultimoDia || l.map(String).indexOf(k) === -1) return;
+        quitado[g[0]][ds] = copia(e);
+        e.mecanicos = l.filter(function(m){ return String(m) !== k; });
+        if(!e.mecanicos.length){
+          delete e.mecanicos; delete e.turnos;
+          if(!Object.keys(e).length) delete g[1][ds];
+        }
+        tocado[g[0]+'/'+ds] = 1; n[g[0]]++;
+      });
+    });
+    cambios['mecanicos/'+k+'/ultimoDia'] = ultimoDia;
+    cambios['bajas/'+k] = {nombre:nombre, ultimoDia:ultimoDia, ts:Date.now(), quitado:quitado};
+  });
+  Object.keys(tocado).forEach(function(ruta){
+    var p = ruta.split('/'), v;
+    if(p[0]==='dias') v = dias[p[1]] && dias[p[1]][p[2]];
+    else v = ({ausencias:aus, sabados:sab, festivos:fest})[p[0]][p[1]];
+    cambios[ruta] = v || null;
+  });
+  return {cambios:cambios, n:n, ids:ids};
+}
+
+// Devuelve false si el usuario cancela o no se puede guardar
+async function aplicarBajaTurnos(nombre, ultimoDia){
+  try{
+    var T = (await DB.ref('turnos').once('value')).val() || {};
+    var r = calcularBajaTurnos(T, nombre, ultimoDia);
+    if(ultimoDia){
+      var maqs = 0, planes = (await DB.ref('preventivo_plan').orderByKey().startAt(ultimoDia.slice(0,7)).once('value')).val() || {};
+      var lista = {};
+      Object.keys(planes).forEach(function(mk){
+        var asig = planes[mk].asig || {};
+        Object.keys(asig).forEach(function(m){ if(_normNom(asig[m])===_normNom(nombre)) lista[m] = 1; });
+      });
+      maqs = Object.keys(lista).length;
+      var msg = nombre+' trabaja por última vez el '+_fechaCorta(ultimoDia)+'.\n\n';
+      msg += r.ids.length
+        ? 'En Turnos se quitará todo lo posterior a ese día:\n• '+r.n.dias+' días de calendario\n• '+r.n.ausencias+' ausencias (o recortadas)\n• '+r.n.sabados+' sábados\n• '+r.n.festivos+' festivos\n\nSe guarda copia: si vuelves a ponerlo ACTIVO, se recupera.'
+        : 'No aparece en Turnos, así que allí no hay nada que cambiar.';
+      if(maqs) msg += '\n\n⚠️ Tiene '+maqs+' máquinas asignadas en el preventivo publicado desde ese mes: reasígnalas en Plan Preventivo.';
+      if(!confirm(msg)) return false;
+    }
+    if(Object.keys(r.cambios).length) await DB.ref('turnos').update(r.cambios);
+    return true;
+  }catch(e){
+    showToast('❌ No se han podido actualizar los turnos: '+e.message);
+    return false;
+  }
+}
+
+// Al entrar en admin: quitar de las listas y del acceso a quien ya pasó su último día
+function revisarBajasVencidas(){
+  Promise.all([DB.ref('config/personal').once('value'), DB.ref('config/mecanicos').once('value')]).then(function(s){
+    var pers = s[0].val(), activos = s[1].val() || [];
+    if(!Array.isArray(pers)) return;
+    var vencido = pers.some(function(m){ return m && m.estado==='BAJA VOLUNTARIA' && !personalActivo(m) && activos.indexOf(m.nombre) !== -1; });
+    if(vencido){ personalData = pers; syncPersonalFirebase(); }
+  }).catch(function(){});
+}
+
 function loadPersonal(callback){
   DB.ref('config/personal').once('value').then(snap=>{
     const val = snap.val();
@@ -5143,11 +5268,11 @@ function loadPersonal(callback){
 function syncPersonalFirebase(){
   // Guarda lista completa y también el array de nombres activos para los selectores
   DB.ref('config/personal').set(personalData);
-  const activos = personalData.filter(m=>m.estado==='ACTIVO').map(m=>m.nombre);
+  const activos = personalData.filter(personalActivo).map(m=>m.nombre);
   DB.ref('config/mecanicos').set(activos);
   // Sync contraseñas individuales para el login de mecánicos
   const pwds = {};
-  personalData.filter(m=>m.estado==='ACTIVO'&&m.pwd).forEach(m=>{ pwds[m.nombre]=m.pwd; });
+  personalData.filter(m=>personalActivo(m)&&m.pwd).forEach(m=>{ pwds[m.nombre]=m.pwd; });
   if(Object.keys(pwds).length) DB.ref('config/mecanicos_pwd').set(pwds);
 }
 
@@ -5156,15 +5281,15 @@ function renderPersonal(){
   const count = document.getElementById('personalCount');
   if(!tbody) return;
 
-  const estadoColor = {ACTIVO:'#2ecc71', BAJA:'#f39c12', DESPEDIDO:'#e74c3c'};
+  const estadoColor = {ACTIVO:'#2ecc71', BAJA:'#f39c12', DESPEDIDO:'#e74c3c', 'BAJA VOLUNTARIA':'#9b59b6'};
 
   tbody.innerHTML = personalData.map(m=>`
-    <tr style="${m.estado!=='ACTIVO'?'opacity:0.5':''}">
+    <tr style="${personalActivo(m)?'':'opacity:0.5'}">
       <td><span style="font-size:0.75rem;color:rgba(255,255,255,0.4)">${m.id}</span></td>
       <td><b>${m.nombre}</b></td>
       <td style="font-size:0.82rem">${m.turno||'—'}</td>
       <td style="font-size:0.82rem">${m.espec||'—'}</td>
-      <td><span style="display:inline-block;padding:3px 8px;border-radius:20px;font-size:0.72rem;font-weight:700;background:${estadoColor[m.estado]||'#888'}22;color:${estadoColor[m.estado]||'#888'};border:1px solid ${estadoColor[m.estado]||'#888'}55">${m.estado}</span></td>
+      <td><span style="display:inline-block;padding:3px 8px;border-radius:20px;font-size:0.72rem;font-weight:700;background:${estadoColor[m.estado]||'#888'}22;color:${estadoColor[m.estado]||'#888'};border:1px solid ${estadoColor[m.estado]||'#888'}55">${m.estado}</span>${m.ultimoDia?'<div style="font-size:0.7rem;color:#c39bd3;margin-top:3px">último día '+_fechaCorta(m.ultimoDia)+'</div>':''}</td>
       <td style="font-size:0.8rem;font-family:monospace;color:rgba(255,255,255,0.5)">${m.pwd||'—'}</td>
       <td style="font-size:0.8rem;color:rgba(255,255,255,0.4)">${m.notas||''}</td>
       <td style="white-space:nowrap">
@@ -5173,11 +5298,11 @@ function renderPersonal(){
       </td>
     </tr>`).join('');
 
-  const activos = personalData.filter(m=>m.estado==='ACTIVO').length;
+  const activos = personalData.filter(personalActivo).length;
   count.textContent = `${personalData.length} mecánicos en total · ${activos} activos`;
 }
 
-function guardarPersonal(){
+async function guardarPersonal(){
   const nombre = document.getElementById('pmNombre').value.trim().toUpperCase();
   if(!nombre){ showToast('⚠️ El nombre es obligatorio'); return; }
   const editId = document.getElementById('pmEditId').value;
@@ -5190,6 +5315,16 @@ function guardarPersonal(){
     pwd:      document.getElementById('pmPwd').value.trim(),
     notas:    document.getElementById('pmNotas').value.trim()
   };
+  const antes = editId ? personalData.find(m=>m.id===editId) : null;
+  if(dato.estado==='BAJA VOLUNTARIA'){
+    dato.ultimoDia = document.getElementById('pmUltimo').value;
+    if(!dato.ultimoDia){ showToast('⚠️ Pon el último día de trabajo'); return; }
+    if(!(await aplicarBajaTurnos(antes ? antes.nombre : nombre, dato.ultimoDia))) return;
+  } else if(antes && antes.ultimoDia){
+    // ACTIVO = se ha echado atrás: recuperar sus turnos. Con otro estado se conserva la fecha.
+    if(dato.estado==='ACTIVO'){ if(!(await aplicarBajaTurnos(antes.nombre, null))) return; }
+    else dato.ultimoDia = antes.ultimoDia;
+  }
   if(editId){
     const idx = personalData.findIndex(m=>m.id===editId);
     if(idx>=0) personalData[idx]=dato;
@@ -5215,6 +5350,8 @@ function editarPersonal(id){
   document.getElementById('pmTurno').value   = m.turno||'';
   document.getElementById('pmEspec').value   = m.espec||'';
   document.getElementById('pmEstado').value  = m.estado||'ACTIVO';
+  document.getElementById('pmUltimo').value  = m.ultimoDia||'';
+  verUltimoDia();
   document.getElementById('pmPwd').value     = m.pwd||'';
   document.getElementById('pmNotas').value   = m.notas||'';
   document.getElementById('pmEditId').value  = m.id;
@@ -5228,6 +5365,8 @@ function cancelarEditarPersonal(){
     if(el) el.value='';
   });
   document.getElementById('pmEstado').value = 'ACTIVO';
+  document.getElementById('pmUltimo').value = '';
+  verUltimoDia();
   document.getElementById('pmEditId').value = '';
   document.getElementById('mecFormTitle').textContent = '➕ NUEVO MECÁNICO';
 }
