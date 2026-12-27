@@ -432,7 +432,8 @@ Promise.all([
   DB.ref('preventivo_plan/'+MESES3[2]+'/tareas').once('value'),
   DB.ref('preventivo_completado/'+MESES3[0]).once('value'),
   DB.ref('preventivo_completado/'+MESES3[1]).once('value'),
-  DB.ref('preventivo_completado/'+MESES3[2]).once('value')
+  DB.ref('preventivo_completado/'+MESES3[2]).once('value'),
+  DB.ref('otros_trabajos').once('value')
 ]).then(function(ss){
   var fich=ss[0].val()||{};
   var avAll=Object.values(ss[1].val()||{});
@@ -446,7 +447,12 @@ Promise.all([
   renderChart(averias);
   renderBreakdown(averias);
   renderPrev(mTareas,c0,c1,c2);
-  renderHist(averias);
+  // Otras intervenciones (mantenimiento, mejora...): solo en el historial, no cuentan como averías en los KPIs
+  var otros=Object.values(ss[6].val()||{}).filter(function(o){return o&&o.maqId===maqId;}).map(function(o){
+    return {fecha:o.fecha,horaInicio:o.horaIni,ts:o.ts,descripcion:o.motivo||o.desc,accion:o.accion,tipo:o.tipo,
+      mecanicos:o.mecs,tiempoMin:o.durMin,estado:o.estado||o.tipo||'OTRO'};
+  });
+  renderHist(averias.concat(otros));
 });
 
 /* ── FICHA ── */
@@ -573,7 +579,7 @@ function renderPrev(mTareas,c0,c1,c2){
 /* ── HISTORIAL ── */
 function renderHist(averias){
   if(!averias.length){
-    document.getElementById('histSection').innerHTML='<div class="card card-p"><div class="empty"><div class="empty-icon">📭</div>No hay averías registradas para esta máquina</div></div>';
+    document.getElementById('histSection').innerHTML='<div class="card card-p"><div class="empty"><div class="empty-icon">📭</div>No hay intervenciones registradas para esta máquina</div></div>';
     return;
   }
   var sorted=averias.slice().sort(function(a,b){

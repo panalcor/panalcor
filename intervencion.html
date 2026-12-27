@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="apple-mobile-web-app-title" content="PANALCOR">
+<title>Hoja de intervención — PANALCOR</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--navy-deep:#0d1b2a;--navy-mid:#1a2d42;--gold:#c9a227;--gold-light:#f0c040;--white:#f0f4f8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--navy-deep);color:var(--white);font-family:'Barlow',sans-serif;min-height:100vh}
+.topbar{background:linear-gradient(135deg,#0a1520,var(--navy-mid));border-bottom:2px solid var(--gold);padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.topbar h1{font-size:1.25rem;font-weight:900;color:var(--gold-light);flex:1}
+.btn{border:none;border-radius:9px;padding:11px 16px;font-family:'Barlow',sans-serif;font-size:0.9rem;font-weight:800;cursor:pointer;text-decoration:none;display:inline-block}
+.btn-primary{background:linear-gradient(135deg,var(--gold),#a07d1a);color:#0d1b2a}
+.btn-sec{background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.8);border:1px solid rgba(255,255,255,0.18)}
+.container{max-width:820px;margin:0 auto;padding:14px 12px 40px}
+.card{background:var(--navy-mid);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{font-size:0.75rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold);margin-bottom:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.row:last-child{margin-bottom:0}
+.f{flex:1;min-width:140px}
+label.l{display:block;font-size:0.7rem;letter-spacing:0.08em;text-transform:uppercase;color:rgba(255,255,255,0.5);margin-bottom:4px}
+input[type=text],input[type=date],input[type=time],input[type=number],select,textarea{width:100%;background:var(--navy-deep);color:var(--white);border:1px solid rgba(255,255,255,0.2);border-radius:8px;padding:11px;font-family:'Barlow',sans-serif;font-size:1rem}
+textarea{min-height:80px;resize:vertical}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,0.18);border-radius:20px;padding:9px 14px;font-size:0.88rem;cursor:pointer;user-select:none}
+.chip input{accent-color:var(--gold);width:16px;height:16px}
+.check{display:flex;gap:10px;align-items:center;padding:9px 4px;font-size:0.92rem;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:#2ecc71;flex-shrink:0}
+.mat{display:grid;grid-template-columns:70px 120px 1fr 40px;gap:6px;margin-bottom:6px}
+canvas{width:100%;height:150px;background:#fff;border-radius:8px;touch-action:none;display:block}
+.hist{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.07);font-size:0.86rem}
+.hist span{flex:1}
+.hist small{display:block;color:rgba(255,255,255,0.45)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(20px);background:var(--navy-mid);border:1px solid var(--gold);border-radius:10px;padding:13px 20px;font-weight:600;opacity:0;transition:all .3s;pointer-events:none;z-index:99;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── Hoja impresa (A4) ── */
+#printArea{display:none}
+.hp{font-family:Arial,Helvetica,sans-serif;color:#000;font-size:10.5px}
+.hp table{width:100%;border-collapse:collapse;margin-bottom:5px}
+.hp td,.hp th{border:1px solid #555;padding:3px 6px;vertical-align:top;text-align:left}
+.hp .t{background:#e4e4e4;font-weight:700;text-transform:uppercase;font-size:9.5px;letter-spacing:.04em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hp .k{font-weight:700;font-size:9px;text-transform:uppercase;color:#333}
+.hp .cab td{vertical-align:middle}
+.hp .titulo{font-size:16px;font-weight:900;text-align:center}
+.hp .lin{height:19px}
+.hp .box{white-space:pre-wrap}
+.hp .op{display:inline-block;margin-right:12px;white-space:nowrap}
+.hp img.firma{max-height:52px;max-width:100%}
+@media print{
+  @page{size:A4 portrait;margin:9mm}
+  body{background:#fff;min-height:0}
+  #app,.toast{display:none !important}
+  #printArea{display:block}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <a href="panalcor_inicio.html" class="btn btn-sec">← Inicio</a>
+    <h1>📝 Hoja de intervención</h1>
+    <button class="btn btn-sec" onclick="imprimirEnBlanco()">🖨 Imprimir en blanco</button>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <h2>1 · Datos</h2>
+      <div class="row">
+        <div class="f"><label class="l">Fecha</label><input type="date" id="fecha"></div>
+        <div class="f"><label class="l">Hora inicio</label><input type="time" id="horaIni"></div>
+        <div class="f"><label class="l">Hora fin</label><input type="time" id="horaFin"></div>
+      </div>
+      <div class="row"><div class="f"><label class="l">Mecánicos</label><div class="chips" id="mecs"></div></div></div>
+      <div class="row">
+        <div class="f" style="flex:2;min-width:240px"><label class="l">Máquina</label><select id="maq" onchange="cargarPartes()"></select></div>
+        <div class="f"><label class="l">Parte / componente</label><select id="parte"></select></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2 · Tipo de intervención</h2>
+      <div class="chips" id="clase"></div>
+      <div id="soloAveria" style="display:none;margin-top:12px">
+        <div class="row"><div class="f"><label class="l">Especialidad</label><div class="chips" id="esp"></div></div></div>
+        <div class="row">
+          <div class="f"><label class="l">Gravedad</label><select id="grav"></select></div>
+          <div class="f"><label class="l">Causa</label><select id="causa"></select></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3 · Trabajo</h2>
+      <div class="row"><div class="f"><label class="l">Qué pasaba / motivo</label><textarea id="desc"></textarea></div></div>
+      <div class="row"><div class="f"><label class="l">Trabajo realizado</label><textarea id="accion"></textarea></div></div>
+      <label class="l">Repuestos y materiales</label>
+      <div id="mats"></div>
+      <button class="btn btn-sec" onclick="addMat()">+ Añadir material</button>
+    </div>
+
+    <div class="card">
+      <h2>4 · Antes de entregar la máquina</h2>
+      <div id="checks"></div>
+      <div class="row" style="margin-top:8px">
+        <div class="f"><label class="l">Estado final</label><select id="estado"></select></div>
+      </div>
+      <div class="row"><div class="f"><label class="l">Observaciones / pendiente</label><textarea id="obs" style="min-height:56px"></textarea></div></div>
+    </div>
+
+    <div class="card">
+      <h2>5 · Firmas</h2>
+      <label class="check"><input type="checkbox" id="papel" onchange="verFirma()"> Estoy pasando al ordenador una hoja ya firmada en papel</label>
+      <div id="firmaBox">
+        <label class="l">Firma del mecánico</label>
+        <canvas id="firma" width="700" height="150"></canvas>
+        <button class="btn btn-sec" style="margin-top:6px" onclick="borrarFirma()">Borrar firma</button>
+      </div>
+      <div class="row" style="margin-top:10px"><div class="f"><label class="l">Conforme (encargado / producción)</label><input type="text" id="conforme" placeholder="Nombre"></div></div>
+    </div>
+
+    <div class="row">
+      <button class="btn btn-primary" id="btnGuardar" style="flex:2;padding:15px" onclick="guardar()">💾 Guardar intervención</button>
+      <button class="btn btn-sec" style="flex:1" onclick="limpiar(true)">Vaciar</button>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>Hojas registradas</h2>
+      <div id="lista"><small>Cargando…</small></div>
+    </div>
+  </div>
+</div>
+<div id="printArea"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* Lista de máquinas y partes: copia de averias.html */
+let MAQUINAS = [
+  {id:'MAQ-001',n:'PABAT 1',t:'AMASADORA',f:'NEOTECH',a:'OBRADOR',c:'A'},
+  {id:'MAQ-002',n:'PABAT 2',t:'AMASADORA',f:'NEOTECH',a:'OBRADOR',c:'A'},
+  {id:'MAQ-003',n:'PABAT 3',t:'AMASADORA',f:'NEOTECH',a:'OBRADOR',c:'A'},
+  {id:'MAQ-004',n:'PABAT 4',t:'AMASADORA',f:'NEOTECH',a:'OBRADOR',c:'A'},
+  {id:'MAQ-005',n:'PABAT 5',t:'AMASADORA',f:'NEOTECH',a:'OBRADOR',c:'A'},
+  {id:'MAQ-006',n:'PABAT 6',t:'AMASADORA',f:'NEOTECH',a:'OBRADOR',c:'A'},
+  {id:'MAQ-007',n:'PABAT 7',t:'AMASADORA',f:'NEOTECH',a:'TRUENO',c:'A'},
+  {id:'MAQ-008',n:'PABAT 8',t:'AMASADORA',f:'MAGER',a:'TRUENO',c:'C'},
+  {id:'MAQ-009',n:'AMASADORA CANDEAL',t:'AMASADORA',f:'KEMPER',a:'TRUENO',c:'A'},
+  {id:'MAQ-010',n:'LINEA 1',t:'FORMADORA-ENTABLADORA',f:'TECKMAPA',a:'OBRADOR',c:'B'},
+  {id:'MAQ-011',n:'LINEA 2',t:'FORMADORA-ENTABLADORA',f:'TECKMAPA',a:'OBRADOR',c:'B'},
+  {id:'MAQ-012',n:'LINEA 3',t:'FORMADORA-ENTABLADORA',f:'TECKMAPA',a:'OBRADOR',c:'B'},
+  {id:'MAQ-013',n:'LINEA 4',t:'FORMADORA-ENTABLADORA',f:'TECKMAPA',a:'OBRADOR',c:'B'},
+  {id:'MAQ-014',n:'LINEA 5',t:'FORMADORA-ENTABLADORA',f:'TECKMAPA',a:'OBRADOR',c:'B'},
+  {id:'MAQ-015',n:'LINEA 6',t:'FORMADORA-ENTABLADORA',f:'BEOR',a:'OBRADOR',c:'B'},
+  {id:'MAQ-016',n:'LINEA 7',t:'FORMADORA-ENTABLADORA',f:'TECKMAPA',a:'TRUENO',c:'A'},
+  {id:'MAQ-017',n:'CARRUSEL 1',t:'CARRUSEL',f:'SABATECNO',a:'OBRADOR',c:''},
+  {id:'MAQ-018',n:'CARRUSEL 2',t:'CARRUSEL',f:'SABATECNO',a:'OBRADOR',c:''},
+  {id:'MAQ-019',n:'CARRUSEL 3',t:'CARRUSEL',f:'SABATECNO',a:'OBRADOR',c:''},
+  {id:'MAQ-020',n:'CARRUSEL 4',t:'CARRUSEL',f:'SABATECNO',a:'OBRADOR',c:''},
+  {id:'MAQ-021',n:'CARRUSEL 5',t:'CARRUSEL',f:'SABATECNO',a:'OBRADOR',c:''},
+  {id:'MAQ-022',n:'CARRUSEL 6',t:'CARRUSEL',f:'SABATECNO',a:'OBRADOR',c:''},
+  {id:'MAQ-023',n:'VOLCADOR 1',t:'VOLCADOR',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-024',n:'VOLCADOR 2',t:'VOLCADOR',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-025',n:'VOLCADOR 3',t:'VOLCADOR',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-026',n:'VOLCADOR 4',t:'VOLCADOR',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-027',n:'VOLCADOR 5',t:'VOLCADOR',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-028',n:'VOLCADOR 6',t:'VOLCADOR',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-029',n:'VOLCADOR 7',t:'VOLCADOR',f:'',a:'TRUENO',c:''},
+  {id:'MAQ-030',n:'REPARTIDOR 1',t:'REPARTIDOR',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-031',n:'REPARTIDOR 2',t:'REPARTIDOR',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-032',n:'REPARTIDOR 3',t:'REPARTIDOR',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-033',n:'DIVISORA 11',t:'DIVISORAS',f:'SUBAL',a:'OBRADOR',c:''},
+  {id:'MAQ-034',n:'DIVISORA 18',t:'DIVISORAS',f:'SUBAL',a:'OBRADOR',c:''},
+  {id:'MAQ-035',n:'DIVISORA 19',t:'DIVISORAS',f:'SUBAL',a:'OBRADOR',c:''},
+  {id:'MAQ-036',n:'DIVISORA 3',t:'DIVISORAS',f:'SUBAL',a:'OBRADOR',c:''},
+  {id:'MAQ-037',n:'DIVISORA 7',t:'DIVISORAS',f:'SUBAL',a:'OBRADOR',c:''},
+  {id:'MAQ-038',n:'DIVISORA 1',t:'DIVISORAS',f:'SUBAL',a:'OBRADOR',c:''},
+  {id:'MAQ-039',n:'DIVISORA 12',t:'DIVISORAS',f:'SUBAL',a:'OBRADOR',c:''},
+  {id:'MAQ-040',n:'DIVISORA 6',t:'DIVISORAS',f:'SUBAL',a:'OBRADOR',c:''},
+  {id:'MAQ-041',n:'DIVISORA 10',t:'DIVISORAS',f:'SUBAL',a:'OBRADOR',c:''},
+  {id:'MAQ-042',n:'CAMARA DE BOLAS N1',t:'CAMARA REPOSO',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-043',n:'CAMARA DE BOLAS N2',t:'CAMARA REPOSO',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-044',n:'CAMARA DE BOLAS N3',t:'CAMARA REPOSO',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-045',n:'CAMARA DE BOLAS N4',t:'CAMARA REPOSO',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-046',n:'CAMARA DE BOLAS N5',t:'CAMARA REPOSO',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-047',n:'CAMARA DE BOLAS N6',t:'CAMARA REPOSO',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-048',n:'CAMARA DE BOLAS N7',t:'CAMARA REPOSO',f:'',a:'TRUENO',c:''},
+  {id:'MAQ-049',n:'EMBOLADORA 2',t:'EMBOLADORA',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-050',n:'EMBOLADORA 7',t:'EMBOLADORA',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-051',n:'EMBOLADORA 6',t:'EMBOLADORA',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-052',n:'EMBOLADORA 11',t:'EMBOLADORA',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-053',n:'EMBOLADORA 10',t:'EMBOLADORA',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-054',n:'EMBOLADORA 4',t:'EMBOLADORA',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-055',n:'EMBOLADORA 9',t:'EMBOLADORA',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-056',n:'EMBOLADORA 5',t:'EMBOLADORA',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-057',n:'EMBOLADORA 1',t:'EMBOLADORA',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-058',n:'FERMENTADORA RELAMPAGO',t:'FERMENTADORA',f:'INFRISA',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-059',n:'FERMENTADORA TRUENO',t:'FERMENTADORA',f:'INFRISA',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-060',n:'HORNO 1',t:'HORNO',f:'BEGESA',a:'HORNOS',c:''},
+  {id:'MAQ-061',n:'HORNO 2',t:'HORNO',f:'BEGESA',a:'HORNOS',c:''},
+  {id:'MAQ-062',n:'HORNO 3',t:'HORNO',f:'GPG',a:'HORNOS',c:''},
+  {id:'MAQ-063',n:'HORNO 4',t:'HORNO',f:'GPG',a:'HORNOS',c:''},
+  {id:'MAQ-064',n:'HORNO 5',t:'HORNO',f:'GPG',a:'HORNOS',c:''},
+  {id:'MAQ-065',n:'HORNO 6',t:'HORNO',f:'GPG',a:'HORNOS',c:''},
+  {id:'MAQ-066',n:'HORNO 7',t:'HORNO',f:'GPG',a:'HORNOS',c:''},
+  {id:'MAQ-067',n:'HORNO 8',t:'HORNO',f:'GPG',a:'HORNOS',c:''},
+  {id:'MAQ-068',n:'HORNO 9',t:'HORNO',f:'BEGESA',a:'HORNOS',c:''},
+  {id:'MAQ-069',n:'HORNO 10',t:'HORNO',f:'BEGESA',a:'HORNOS',c:''},
+  {id:'MAQ-070',n:'HORNO 11',t:'HORNO',f:'BEGESA',a:'HORNOS',c:''},
+  {id:'MAQ-071',n:'HORNO 12',t:'HORNO',f:'BEGESA',a:'HORNOS',c:''},
+  {id:'MAQ-072',n:'HORNO 13',t:'HORNO',f:'BEGESA',a:'HORNOS',c:''},
+  {id:'MAQ-073',n:'HORNO 14',t:'HORNO',f:'BEGESA',a:'HORNOS',c:''},
+  {id:'MAQ-074',n:'HORNO 15',t:'HORNO',f:'BEGESA',a:'HORNOS',c:''},
+  {id:'MAQ-075',n:'HORNO 16 (1TRUENO)',t:'HORNO',f:'BEGESA',a:'TRUENO',c:''},
+  {id:'MAQ-076',n:'HORNO 17 (2TRUENO)',t:'HORNO',f:'BEGESA',a:'TRUENO',c:''},
+  {id:'MAQ-077',n:'HORNO 18 (3TRUENO)',t:'HORNO',f:'BEGESA',a:'TRUENO',c:''},
+  {id:'MAQ-078',n:'HORNO 19 (4TRUENO)',t:'HORNO',f:'GPG',a:'TRUENO',c:''},
+  {id:'MAQ-079',n:'TALLADORA RELAMPAGO',t:'TALLADORA',f:'PORTICEL',a:'HORNOS',c:''},
+  {id:'MAQ-080',n:'TALLADORA TRUENO',t:'TALLADORA',f:'AYMI',a:'TRUENO',c:''},
+  {id:'MAQ-081',n:'TUNEL PREFRIO',t:'TUNEL PREFRIO',f:'INFRISA',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-082',n:'TUNEL 1',t:'TUNEL CONGELACION',f:'INFRISA',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-083',n:'TUNEL 2',t:'TUNEL CONGELACION',f:'INFRISA',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-084',n:'TUNEL 3',t:'TUNEL CONGELACION',f:'INFRISA',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-085',n:'TUNEL 4',t:'TUNEL CONGELACION',f:'INFRISA',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-086',n:'TUNEL 5',t:'TUNEL CONGELACION',f:'INFRISA',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-087',n:'TUNEL 6',t:'TUNEL CONGELACION',f:'INFRISA',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-088',n:'TUNEL 7',t:'TUNEL CONGELACION',f:'INFRISA',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-089',n:'TUNEL 8',t:'TUNEL CONGELACION',f:'INFRISA',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-090',n:'TUNEL 9 (1 TRUENO)',t:'TUNEL CONGELACION',f:'INFRISA',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-091',n:'TUNEL 10 (2 TRUENO)',t:'TUNEL CONGELACION',f:'INFRISA',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-092',n:'MAQUINA DE CAJAS',t:'FORMADORA CAJAS',f:'TAVIL',a:'ENVASADO',c:''},
+  {id:'MAQ-093',n:'FORMADORA-EMBOLSADORA',t:'FORMADORA CAJAS',f:'TAVIL',a:'TRUENO',c:''},
+  {id:'MAQ-094',n:'MAQUINA DE BOLSAS',t:'EMBOLSADORA',f:'PATTYN',a:'ENVASADO',c:''},
+  {id:'MAQ-095',n:'DESCARGADOR 1',t:'CARGADOR/DESCARGADOR',f:'PORTICEL',a:'ENVASADO',c:''},
+  {id:'MAQ-096',n:'DESCARGADOR 2',t:'CARGADOR/DESCARGADOR',f:'PORTICEL',a:'ENVASADO',c:''},
+  {id:'MAQ-097',n:'CARGADOR 1',t:'CARGADOR/DESCARGADOR',f:'PORTICEL',a:'ENVASADO',c:''},
+  {id:'MAQ-098',n:'CARGADOR 2',t:'CARGADOR/DESCARGADOR',f:'PORTICEL',a:'ENVASADO',c:''},
+  {id:'MAQ-099',n:'DESMOLDEO 1',t:'DESMOLDEO',f:'PORTICEL',a:'ENVASADO',c:''},
+  {id:'MAQ-100',n:'DESMOLDEO 2',t:'DESMOLDEO',f:'PORTICEL',a:'ENVASADO',c:''},
+  {id:'MAQ-101',n:'CONTADORA 1',t:'CONTADORA',f:'LOYJAR',a:'ENVASADO',c:''},
+  {id:'MAQ-102',n:'CONTADORA 2',t:'CONTADORA',f:'PORTICEL',a:'ENVASADO',c:''},
+  {id:'MAQ-103',n:'CAMINO DE RODILLOS',t:'C. RODILLOS',f:'',a:'ENVASADO',c:''},
+  {id:'MAQ-104',n:'IMPRESORA RELAMPAGO',t:'IMPRESORA',f:'UBS',a:'ENVASADO',c:''},
+  {id:'MAQ-105',n:'IMPRESORA TRUENO',t:'IMPRESORA',f:'UBS',a:'TRUENO',c:''},
+  {id:'MAQ-106',n:'PRECINTADORA',t:'PRECINTADORA',f:'SOCO-SYSTEM',a:'ENVASADO',c:''},
+  {id:'MAQ-107',n:'M. PEGATINAS',t:'M. PEGATINAS',f:'PANALCOR',a:'ENVASADO',c:''},
+  {id:'MAQ-108',n:'ROBOT',t:'ROBOT',f:'IPLA-FANUC',a:'ENVASADO',c:''},
+  {id:'MAQ-109',n:'ENFARDADORA RELAMPAGO',t:'ENFARDADORA',f:'IPLA-ROBOPAC',a:'ENVASADO',c:''},
+  {id:'MAQ-110',n:'ENFARDADORA TRUENO',t:'ENFARDADORA',f:'',a:'TRUENO',c:''},
+  {id:'MAQ-111',n:'LAVADORA',t:'EMBOLADORA',f:'SOMENGIL',a:'OBRADOR',c:''},
+  {id:'MAQ-112',n:'SILOS',t:'SILOS HARINA',f:'AGRIFLEX',a:'SILOS',c:''},
+  {id:'MAQ-113',n:'TURBINAS',t:'SILOS HARINA',f:'',a:'SILOS',c:''},
+  {id:'MAQ-114',n:'CUADRO SILOS',t:'SILOS HARINA',f:'AGRIFLEX',a:'SILOS',c:''},
+  {id:'MAQ-115',n:'CUADRO HARINA',t:'SILOS HARINA',f:'',a:'SILOS',c:''},
+  {id:'MAQ-116',n:'ADITIVOS',t:'ADITIVOS',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-117',n:'CUADRO ADITIVOS',t:'ADITIVOS',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-118',n:'REVOLVER',t:'ESCARCHADORA',f:'',a:'TRUENO',c:'A'},
+  {id:'MAQ-119',n:'TOLVA 1',t:'TOLVA HARINA',f:'DAMM-SABATECNO',a:'OBRADOR',c:''},
+  {id:'MAQ-120',n:'TOLVA 2',t:'TOLVA HARINA',f:'DAMM-SABATECNO',a:'OBRADOR',c:''},
+  {id:'MAQ-121',n:'TOLVA 3',t:'TOLVA HARINA',f:'DAMM-SABATECNO',a:'OBRADOR',c:''},
+  {id:'MAQ-122',n:'TOLVA 4',t:'TOLVA HARINA',f:'DAMM-SABATECNO',a:'OBRADOR',c:''},
+  {id:'MAQ-123',n:'TOLVA 5',t:'TOLVA HARINA',f:'DAMM-SABATECNO',a:'OBRADOR',c:''},
+  {id:'MAQ-124',n:'TOLVA 6',t:'TOLVA HARINA',f:'DAMM-SABATECNO',a:'OBRADOR',c:''},
+  {id:'MAQ-125',n:'TOLVA 7 (TRUENO)',t:'TOLVA HARINA',f:'DAMM-SABATECNO',a:'TRUENO',c:''},
+  {id:'MAQ-126',n:'LEVADURA TANQUE 1',t:'LEVADURA',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-127',n:'LEVADURA TANQUE 2',t:'LEVADURA',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-128',n:'LEVADURA CUADRO GENERAL Y BOMBAS',t:'LEVADURA',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-129',n:'LEVADURA CUADRO GLICOL',t:'LEVADURA',f:'',a:'OBRADOR',c:''},
+  {id:'MAQ-130',n:'CAMARA STOCK 1',t:'CAMARA',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-131',n:'CAMARA STOCK 2',t:'CAMARA',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-132',n:'CAMARA STOCK 3',t:'CAMARA',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-133',n:'CAMARA STOCK 4',t:'CAMARA',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-134',n:'CAMARA STOCK 5 (TRUENO)',t:'CAMARA',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-135',n:'TANQUE 1',t:'AGUA',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-136',n:'TANQUE 2',t:'AGUA',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-137',n:'TANQUE 3',t:'AGUA',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-138',n:'TANQUE 4',t:'AGUA',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-139',n:'TANQUE 5 (TRUENO)',t:'AGUA',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-140',n:'A/A OBRADOR',t:'A/A',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-141',n:'A/A VESTUARIO',t:'A/A',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-142',n:'A/A OFICINAS',t:'A/A',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-143',n:'TRANSFORMADOR',t:'ELECTRICIDAD',f:'',a:'GENERAL',c:''},
+  {id:'MAQ-144',n:'CONDENSADORES ELECTRICOS',t:'ELECTRICIDAD',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-145',n:'CUADROS GENERALES',t:'ELECTRICIDAD',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-146',n:'A/A MUELLE',t:'A/A',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-147',n:'EXTRACTORES RELAMPAGO',t:'EXTRACTORES',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-148',n:'EXTRACTORES TRUENO',t:'EXTRACTORES',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-149',n:'EVAPORATIVA 1',t:'EVAPORATIVAS',f:'',a:'FRIO/CLIMA',c:''},
+  {id:'MAQ-150',n:'REFINADORA',t:'REFINADORA',f:'',a:'TRUENO',c:''},
+  {id:'MAQ-151',n:'TUNEL PREFRIO ARRASTRE',t:'TUNEL ARRASTRE',f:'',a:'ENVASADO',c:''},
+  {id:'MAQ-152',n:'PRECINTADORA TRUENO',t:'PRECINTADORA',f:'',a:'TRUENO',c:''},
+  {id:'MAQ-153',n:'COMPRESOR TRUENO 1',t:'COMPRESORES',f:'',a:'COMPRESORES',c:''},
+  {id:'MAQ-154',n:'COMPRESOR 1',t:'COMPRESORES',f:'',a:'COMPRESORES',c:''},
+  {id:'MAQ-155',n:'COMPRESOR 2',t:'COMPRESORES',f:'',a:'COMPRESORES',c:''},
+  {id:'MAQ-156',n:'COMPRESOR 3',t:'COMPRESORES',f:'',a:'COMPRESORES',c:''},
+  {id:'MAQ-157',n:'SECADOR 1',t:'SECADORES',f:'',a:'COMPRESORES',c:''},
+  {id:'MAQ-158',n:'SECADOR 2',t:'SECADORES',f:'',a:'COMPRESORES',c:''},
+  {id:'MAQ-159',n:'SECADOR ABSORCION',t:'SECADORES',f:'',a:'COMPRESORES',c:''},
+  {id:'MAQ-160',n:'OTROS',t:'OTROS',f:'',a:'GENERAL',c:''},
+  {id:'MAQ-161',n:'HORNOS CLIENTES',t:'HORNO CLIENTE',f:'',a:'CLIENTES',c:''},
+  {id:'MAQ-162',n:'ESCARCHADORA 1',t:'ESCARCHADORA',f:'',a:'TRUENO',c:'A'},
+  {id:'MAQ-163',n:'SILO 1 TRUENO',t:'SILOS TRUENO',f:'GASHOR',a:'TRUENO',c:'A'},
+  {id:'MAQ-164',n:'SILO 2 TRUENO',t:'SILOS TRUENO',f:'GASHOR',a:'TRUENO',c:'A'},
+  {id:'MAQ-165',n:'CUADRO SILOS TRUENO',t:'ELECTRICIDAD',f:'GASHOR',a:'TRUENO',c:'A'},
+  {id:'MAQ-166',n:'FORMADORA CAJAS TRUENO',t:'F TRUENO',f:'',a:'TRUENO',c:'A'},
+  {id:'MAQ-167',n:'COMPRESOR N5',t:'COMPRESORES',f:'KAESER',a:'PRODUCCION',c:'A'},
+  {id:'MAQ-168',n:'SECADOR N5',t:'SECADORES',f:'FRIULAR',a:'PRODUCCION',c:'A'},
+  {id:'MAQ-169',n:'A/A TRANSFORMADOR',t:'A/A',f:'INFRISA',a:'FRIO/CLIMA',c:'A'},
+  {id:'MAQ-170',n:'CUADRO REPAR. AUTOMATICO',t:'ELECTRICIDAD',f:'JAVI',a:'PRODUCCION',c:'B'},
+  {id:'MAQ-171',n:'BASCULA ENVASADO',t:'BASCULAS',f:'',a:'FRIO',c:'A'},
+  {id:'MAQ-172',n:'BASCULA DOSIFICADOR',t:'BASCULAS',f:'',a:'PRODUCCION',c:'A'},
+  {id:'MAQ-173',n:'BASCULA OBRADOR',t:'BASCULAS',f:'',a:'PRODUCCION',c:'A'},
+  {id:'MAQ-174',n:'BASCULA CAJAS',t:'BASCULAS',f:'',a:'FRIO',c:'A'},
+  {id:'MAQ-175',n:'EVAPORATIVA 2',t:'EVAPORATIVAS',f:'',a:'FRIO/CLIMA',c:'-'},
+  {id:'MAQ-176',n:'SECADOR CARROS',t:'SECADO',f:'',a:'FRIO/CLIMA',c:'-'},
+  {id:'MAQ-177',n:'APILADORES TALLER',t:'APILADORES',f:'',a:'ENVASADO',c:'-'},
+  {id:'MAQ-178',n:'APILADORES ENVASADO-CARTON',t:'APILADORES',f:'',a:'ENVASADO',c:'-'},
+  {id:'MAQ-179',n:'OFICINAS',t:'INSTALACIONES',f:'',a:'GENERAL',c:'-'},
+  {id:'MAQ-180',n:'ALUMBRADO',t:'INSTALACIONES',f:'',a:'GENERAL',c:'-'},
+  {id:'MAQ-181',n:'DETECTOR 1',t:'DETECTORES',f:'',a:'FABRICA',c:'-'},
+  {id:'MAQ-182',n:'DETECTOR 2',t:'DETECTORES',f:'',a:'FABRICA',c:'-'},
+  {id:'MAQ-183',n:'DETECTOR 3',t:'DETECTORES',f:'',a:'FABRICA',c:'-'},
+  {id:'MAQ-184',n:'CARROS, CANGILONES Y BANDEJAS',t:'UTILLAJE',f:'',a:'OBRADOR',c:'-'},
+  {id:'MAQ-185',n:'ESCARCHADORA 2',t:'ESCARCHADORA',f:'',a:'TRUENO',c:'A'}
+];
+
+const PARTES = {
+  'A/A':['AJUSTE','CUADRO','FRIO COMPRESOR','FRIO EQUIPO','OTROS'],
+  'ADITIVOS':['AJUSTE','CUADRO','MANGUITOS','OTROS','REVOLVER','TUBERIAS','VALVULAS'],
+  'ADITIVOS 2':['PANTALLA','PLACA','RELES','CONTACTORES','ELECTRICO','OTROS'],
+  'AGUA':['AJUSTE','BOMBAS','BOYA','CUADRO','EV','FRIO COMPRESOR','FRIO EQUIPO','NIVEL','OTROS'],
+  'AMASADORA':['AJUSTE','BRAZO','CUADRO','MODULO','MOTORES','OTROS','RABO COCHINO'],
+  'APILADORES':['BATERIA','ELECTRICO','MECANICO','OTROS','RUEDAS'],
+  'BASCULAS':['CALIBRADO (5KG)','LIMPIEZA','LONA SI PROCEDE','MOTOR-REDUCTOR SI PROCEDE','OTROS'],
+  'C. RODILLOS':['AJUSTE','CORREA','CUADRO','MOTOR-REDUCTOR','OTROS','RODILLOS'],
+  'CAMARA':['AJUSTE','CUADRO','ELECTRICO','FRIO COMPRESOR 1','FRIO COMPRESOR 2','FRIO COMPRESOR 3','FRIO COMPRESOR 4','FRIO EQUIPO 1','FRIO EQUIPO 2','FRIO EQUIPO 3','FRIO EQUIPO 4','MECANICO','OTROS'],
+  'CAMARA REPOSO':['AJUSTE','CADENA','CUADRO','DETECTORES','HUEVERAS','MOTOR-REDUCTOR-EJE','OTROS','VUELCO'],
+  'CARGADOR/DESCARGADOR':['AJUSTE','ANGULOS','CADENAS','MOTOR-REDUCTOR','OTROS','SEGURIDAD'],
+  'CARRUSEL':['AJUSTE','BRAZOS','CONECTOR ROTATIVO','CUADRO','INDUCTIVOS PASOS','MOTOR GIRO','NEUMATICA','OTROS'],
+  'COMPRESORES':['CORREAS','CUADRO','ELECTRICO','LLAVES','MECANICA','MOTOR','OTROS','VALVULAS'],
+  'CONTADORA':['AJUSTE','CADENA','CUADRO','DETECTORES','ELECTRICO','MECANICO','MOTOR-REDUCTOR','NEUMATICA','OTROS'],
+  'DESMOLDEO':['AJUSTE','CARRO','CUADRO','MOTOR-REDUCTOR','NEUMATICA','OTROS'],
+  'DETECTORES':['CALIBRACION','CUADRO','LONA','MOTOR','OTROS','REDUCTOR'],
+  'DIVISORAS':['AJUSTE','ELECTRICO','MECANICA','OTROS','TOLVA'],
+  'ELECTRICIDAD':['AJUSTE','CUADRO','ELECTRICO','MECANICO','OTROS'],
+  'EMBOLADORA':['AJUSTE','CARACOL','CONO','CUADRO','MOTOR-RED-CORREAS','OTROS'],
+  'EMBOLSADORA':['AJUSTE','CUADRO','ELECTRICO','MECANICA','NEUMATICA','OTROS','PINZAS','RODILLOS','SERVOS'],
+  'ENFARDADORA':['AJUSTE','CUADRO','NEUMATICA','OTROS','RESISTENCIAS','RODILLOS'],
+  'ESCARCHADORA':['BOMBA','BOYA','FRIO','INDUCTIVOS','MOTOR','OTROS','TUBOS - MANGUITOS'],
+  'EVAPORATIVAS':['AGUA','AJUSTE','CANALIZACION','FILTROS','MOTORES','OTROS'],
+  'EXTRACTORES':['AJUSTE','CANALIZACION','CUADRO','MOTORES','OTROS'],
+  'F TRUENO':['ELECTRICA','EMPUJADOR','NEUMATICA','RODILLOS'],
+  'FERMENTADORA':['AJUSTE','COMPRESORES','CUADRO','ELECTRICO','EQUIPOS','OTROS'],
+  'FORMADORA CAJAS':['AJUSTE','CORREA-SERVO','CUADRO','ELECTRICO','MECANICA','NEUMATICA','OTROS','PEGAMENTO','VACIO-VENTOSAS'],
+  'FORMADORA-ENTABLADORA':['CADENAS','CENTRADOR 1','CENTRADOR 2','CENTRADOR 3','ELEVADOR','ELEVADOR SALIDA','EMPUJADOR','FORMADORA','HARINERO','LASER','MOTOR-REDUCTOR CANGILONES','MOTOR-REDUCTOR LONAS','MOTOR-REDUCTOR Y CADENAS AZULES','MOTOR-REDUCTOR Y TOPES','OTROS','PATINES','RETENEDOR'],
+  'HORNO':['AJUSTE','CUADRO','MECANICO','MOTORES','OTROS','PLATAFORMA-UÑA','QUEMADOR'],
+  'HORNO CLIENTE':['BISAGRAS','BOMBILLA Y SOPORTE','CABLEADO','CHAPA','CONTACTOR','CRISTAL EXT.','CRISTAL INT.','INVERSOR','MANDO TEMPERATURA','MANDO TIEMPO','MOTOR','OTROS','PLACA','PUERTA','RESISTENCIA','TERMOSTATO','TIMER 120','TIMER 60','TURBINA'],
+  'IMPRESORA':['AJUSTE','CABEZAL','CPU','OTROS','TINTA'],
+  'INSTALACIONES':['VARIOS'],
+  'LEVADURA':['AJUSTE','BOMBA','FRIO','LLAVES','MOTOR','OTROS','REDUCTOR','TANQUE'],
+  'M. PEGATINAS':['AJUSTE','ELECTRICA','MECANICA','OTROS'],
+  'OTROS':['BAÑOS','OFICINAS','OTROS','PUERTAS NAVES'],
+  'PRECINTADORA':['AJUSTE','CORREAS','OTROS','PRECINTO','RODILLOS'],
+  'REFINADORA':['CORREAS','ELECTRICO','LONAS','MECANICO','MOTOR','OTROS','POLEAS','RODILLOS'],
+  'REPARTIDOR':['AJUSTE','CADENAS','CORREAS CARRO','CUADRO','CUCHILLA','EJES-CADENA TRACCION','INDUCTIVOS','LONA','MOTOR LONAS','OTROS','RUEDAS CARRO'],
+  'ROBOT':['AJUSTE','ELECTRICO','NEUMATICA','OTROS','PINZA','SERVOS'],
+  'SECADO':['CALOR','CUADRO','VENTILADORES'],
+  'SECADORES':['ELECTRICO','FRIO','MECANICO','OTROS','PURGA'],
+  'SILOS HARINA':['AJUSTE','CONOS','CUADRO','ESTRUCTURA','EV','OTROS','TELA'],
+  'SILOS TRUENO':['ASPIRACION','CUADRO','SINFIN','TURBINA'],
+  'TALLADORA':['AJUSTE','ANGULOS','CADENAS','CORREAS','DETECTORES','MOTORES-REDUCTORES','OTROS','SEGURIDAD','SERVOS'],
+  'TOLVA HARINA':['AJUSTE','BOCA AGUA EV','CELULAS DE CARGA','CUENTALITROS','ESTRUCTURA','EV - PISTONES TAPA','EV MARIPOSA','FILTRO','MARIPOSA','OTROS','TAPA','TAPA PEROLA','TELA CAIDA-DESCOMPRESION'],
+  'TUNEL ARRASTRE':['CADENA DCHA','CADENA IZDA','CUADRO','ELECTRICO','MECANICO','MOTOR-RED IZDA','MOTOR-RED. DCHA'],
+  'TUNEL CONGELACION':['AJUSTE','CUADRO','FRIO COMPRESOR 1','FRIO COMPRESOR 2','FRIO EQUIPO1','FRIO EQUIPO2','OTROS','PUERTAS'],
+  'TUNEL PREFRIO':['AJUSTE','CUADRO','FRIO COMPRESOR 1','FRIO COMPRESOR 2','FRIO EQUIPO1','FRIO EQUIPO2','OTROS','PUERTAS'],
+  'UTILLAJE':['BANDEJAS','CANGILONES','CARROS'],
+  'VOLCADOR':['AJUSTE','BRAZO','CADENA','FINAL CARRERA','MOTOR-REDUCTOR','OTROS','VUELCO']
+};
+
+const FB_CFG = {
+  apiKey:"AIzaSyC_AJEkrbWqfE65Mt_f5V0LfemPJc10UuU", authDomain:"panalcor-mantenimiento.firebaseapp.com",
+  databaseURL:"https://panalcor-mantenimiento-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:"panalcor-mantenimiento", storageBucket:"panalcor-mantenimiento.firebasestorage.app",
+  messagingSenderId:"67593058609", appId:"1:67593058609:web:c33fa1fa4fce2932485810"
+};
+firebase.initializeApp(FB_CFG);
+const DB = firebase.database();
+
+const CLASES = ['AVERÍA','REPARACIÓN','MANTENIMIENTO','MEJORA','FABRICACIÓN','OTRO'];
+const ESPECIALIDADES = ['MECÁNICA','ELÉCTRICA','HIDRÁULICA','NEUMÁTICA','ELECTRÓNICA','OTRO'];
+const GRAVEDADES = ['BAJA','MEDIA','ALTA','CRÍTICA'];
+const CAUSAS = ['DESGASTE NORMAL','ROTURA','FALLO ELÉCTRICO','FALTA DE MANTENIMIENTO','ACCIDENTE / GOLPE','FALLO DE LUBRICACIÓN','SUCIEDAD / ATASCO','FALLO DE COMPONENTE','DESCONOCIDA','OTRA'];
+const ESTADOS = [['RESUELTA','✅ Resuelta'],['EN CURSO','🔴 En curso'],['PENDIENTE REPUESTO','🟡 Falta repuesto'],['FUNCIONA SIN REPARAR','🟠 Funciona sin reparar'],['SIN FALLO DETECTADO','🔵 Sin fallo detectado']];
+const CHECKS = [
+  'Máquina parada y sin tensión / bloqueada durante la intervención',
+  'Protecciones y seguridades repuestas y comprobadas',
+  'No quedan herramientas, tornillos ni piezas sueltas en la máquina',
+  'Zona limpia, sin grasa ni restos en contacto con el producto',
+  'Probada en marcha'
+];
+
+var MECANICOS = ['ALEX','RAFA','GREGORIO','JAVIER E','JAVIER H','RUBIEL','ALBERTO','JOSE','EMPRESA EXTERNA'];
+var TS = Date.now();           // identifica la hoja que se está rellenando
+var HOJAS = [];
+var hayFirma = false, guardando = false;
+const BORRADOR = 'hoja_intervencion_borrador';
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+var _tt;
+function toast(m, ms){ var t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(_tt); _tt=setTimeout(function(){t.classList.remove('show');}, ms||3500); }
+function hoyLocal(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fechaES(f){ return f ? f.split('-').reverse().join('/') : ''; }
+function turnoDeHora(h){ if(h>=6&&h<14) return 'MAÑANA (06-14h)'; if(h>=14&&h<22) return 'TARDE (14-22h)'; return 'NOCHE (22-06h)'; }
+function numHoja(ts){ var d=new Date(ts), p=function(n){return String(n).padStart(2,'0');}; return 'HI-'+String(d.getFullYear()).slice(2)+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes()); }
+
+function sesion(){
+  try{
+    var s = JSON.parse(localStorage.getItem('panalcor_session')||'null');
+    if(s && Date.now() < s.expires) return s;
+    var m = JSON.parse(localStorage.getItem('mecSesion')||'null');
+    if(m && m.nombre) return {nombre:m.nombre, rol:'mecanico'};
+  }catch(e){}
+  return null;
+}
+
+/* ── Formulario ── */
+function chips(id, lista, tipo){
+  $(id).innerHTML = lista.map(function(v){ return '<label class="chip"><input type="'+tipo+'" name="'+id+'" value="'+esc(v)+'"> '+esc(v)+'</label>'; }).join('');
+}
+function marcados(id){ return Array.from($(id).querySelectorAll('input:checked')).map(function(c){ return c.value; }); }
+function opciones(id, lista){ $(id).innerHTML = '<option value="">— Selecciona —</option>' + lista.map(function(v){
+  var par = Array.isArray(v) ? v : [v,v]; return '<option value="'+esc(par[0])+'">'+esc(par[1])+'</option>'; }).join(''); }
+
+function cargarMaquinas(){
+  var sel = $('maq'), actual = sel.value, areas = {};
+  MAQUINAS.forEach(function(m){ (areas[m.a||'SIN ÁREA'] = areas[m.a||'SIN ÁREA'] || []).push(m); });
+  sel.innerHTML = '<option value="">— Selecciona la máquina —</option>' + Object.keys(areas).map(function(a){
+    return '<optgroup label="'+esc(a)+'">' + areas[a].map(function(m){ return '<option value="'+esc(m.id)+'">'+esc(m.n)+' ['+esc(m.t)+']</option>'; }).join('') + '</optgroup>';
+  }).join('');
+  sel.value = actual;
+}
+function cargarPartes(){
+  var m = MAQUINAS.find(function(x){ return x.id === $('maq').value; });
+  opciones('parte', m ? (PARTES[m.t] || ['AJUSTE','MECANICA','ELECTRICA','OTROS']) : []);
+}
+function addMat(m){
+  var div = document.createElement('div'); div.className = 'mat';
+  div.innerHTML = '<input type="number" min="1" placeholder="Cant." value="'+esc(m?m.qty:1)+'">'
+    + '<input type="text" placeholder="Referencia" value="'+esc(m?m.ref:'')+'">'
+    + '<input type="text" placeholder="Descripción" value="'+esc(m?m.desc:'')+'">'
+    + '<button class="btn btn-sec" style="padding:0" onclick="this.parentNode.remove();guardarBorrador()">✕</button>';
+  $('mats').appendChild(div);
+}
+function leerMats(){
+  return Array.from($('mats').children).map(function(d){
+    var i = d.querySelectorAll('input');
+    return {qty: parseFloat(i[0].value)||1, ref: i[1].value.trim(), desc: i[2].value.trim()};
+  }).filter(function(m){ return m.ref || m.desc; }).map(function(m){ m.ref = m.ref || 'S/REF'; return m; });
+}
+
+/* ── Firma ── */
+var cv = $('firma'), cx = cv.getContext('2d'), pintando = false;
+function punto(ev){ var r = cv.getBoundingClientRect(); return [(ev.clientX-r.left)*cv.width/r.width, (ev.clientY-r.top)*cv.height/r.height]; }
+cv.addEventListener('pointerdown', function(ev){ pintando = true; cv.setPointerCapture(ev.pointerId); var p=punto(ev); cx.beginPath(); cx.moveTo(p[0],p[1]); });
+cv.addEventListener('pointermove', function(ev){ if(!pintando) return; var p=punto(ev); cx.lineWidth=2.5; cx.lineCap='round'; cx.strokeStyle='#000'; cx.lineTo(p[0],p[1]); cx.stroke(); hayFirma = true; });
+cv.addEventListener('pointerup', function(){ pintando = false; });
+function borrarFirma(){ cx.clearRect(0,0,cv.width,cv.height); hayFirma = false; }
+function verFirma(){ $('firmaBox').style.display = $('papel').checked ? 'none' : ''; }
+
+/* ── Leer el formulario ── */
+function leerHoja(){
+  var maq = MAQUINAS.find(function(x){ return x.id === $('maq').value; });
+  var hi = $('horaIni').value, hf = $('horaFin').value, min = 0;
+  if(hi && hf){ var a = hi.split(':'), b = hf.split(':'); min = (b[0]*60 + +b[1]) - (a[0]*60 + +a[1]); if(min < 0) min += 1440; }
+  return {
+    ts: TS, fecha: $('fecha').value, horaIni: hi, horaFin: hf, min: min,
+    mecs: marcados('mecs'), maq: maq || null, maqId: $('maq').value, parte: $('parte').value,
+    clase: marcados('clase')[0] || '', esp: marcados('esp')[0] || '', grav: $('grav').value, causa: $('causa').value,
+    desc: $('desc').value.trim(), accion: $('accion').value.trim(), materiales: leerMats(),
+    checks: CHECKS.map(function(_,i){ return $('chk'+i).checked; }),
+    estado: $('estado').value, obs: $('obs').value.trim(), conforme: $('conforme').value.trim(),
+    papel: $('papel').checked, firma: (!$('papel').checked && hayFirma) ? cv.toDataURL('image/png') : null
+  };
+}
+
+/* ── Borrador (para no perder lo escrito si la tablet recarga) ── */
+function guardarBorrador(){
+  var h = leerHoja(); delete h.maq; delete h.firma;
+  try{ localStorage.setItem(BORRADOR, JSON.stringify(h)); }catch(e){}
+}
+function recuperarBorrador(){
+  var h = null; try{ h = JSON.parse(localStorage.getItem(BORRADOR)||'null'); }catch(e){}
+  if(!h) return false;
+  TS = h.ts || TS;
+  ['fecha','horaIni','horaFin','grav','causa','desc','accion','estado','obs','conforme'].forEach(function(k){ $(k).value = h[k] || ''; });
+  $('maq').value = h.maqId || ''; cargarPartes(); $('parte').value = h.parte || '';
+  [['mecs',h.mecs||[]],['clase',[h.clase]],['esp',[h.esp]]].forEach(function(p){
+    $(p[0]).querySelectorAll('input').forEach(function(c){ c.checked = p[1].indexOf(c.value) !== -1; });
+  });
+  (h.checks||[]).forEach(function(v,i){ if($('chk'+i)) $('chk'+i).checked = v; });
+  $('papel').checked = !!h.papel;
+  $('mats').innerHTML = ''; (h.materiales||[]).forEach(addMat);
+  verAveria(); verFirma();
+  return true;
+}
+function verAveria(){ $('soloAveria').style.display = marcados('clase')[0] === 'AVERÍA' ? '' : 'none'; }
+
+function limpiar(preguntar, conservarBorrador){
+  if(preguntar && !confirm('¿Vaciar la hoja?')) return;
+  TS = Date.now();
+  ['maq','grav','causa','desc','accion','estado','obs','conforme','horaFin'].forEach(function(k){ $(k).value = ''; });
+  cargarPartes();
+  document.querySelectorAll('#app .chips input, #checks input, #papel').forEach(function(c){ c.checked = false; });
+  $('mats').innerHTML = '';
+  borrarFirma(); verAveria(); verFirma();
+  $('fecha').value = hoyLocal();
+  $('horaIni').value = new Date().toTimeString().slice(0,5);
+  var s = sesion();
+  if(s && s.rol === 'mecanico') $('mecs').querySelectorAll('input').forEach(function(c){ c.checked = c.value === s.nombre; });
+  if(!conservarBorrador){ try{ localStorage.removeItem(BORRADOR); }catch(e){} }
+}
+
+/* ── Guardar: las averías van a "averias", el resto a "otros_trabajos" ── */
+function faltan(h){
+  if(!h.fecha) return 'la fecha';
+  if(!h.horaIni) return 'la hora de inicio';
+  if(!h.mecs.length) return 'el mecánico';
+  if(!h.maq) return 'la máquina';
+  if(!h.clase) return 'el tipo de intervención';
+  if(h.clase === 'AVERÍA'){
+    if(!h.parte) return 'la parte afectada';
+    if(!h.esp) return 'la especialidad';
+    if(!h.grav) return 'la gravedad';
+    if(!h.causa) return 'la causa';
+  }
+  if(!h.desc) return 'qué pasaba / motivo';
+  if(!h.estado) return 'el estado final';
+  if(h.estado === 'RESUELTA' && !h.accion) return 'el trabajo realizado';
+  if(h.estado === 'RESUELTA' && !h.papel && !h.firma) return 'la firma';
+  return '';
+}
+
+function construirRegistro(h){
+  var comunes = { hoja:true, numHoja:numHoja(h.ts), checks:h.checks, conforme:h.conforme, hojaPapel:h.papel, firma:h.firma };
+  var m = h.maq;
+  if(h.clase === 'AVERÍA'){
+    var cerrada = h.estado === 'RESUELTA';
+    var id = 'AVR-'+h.ts;
+    return {ruta:'averias/'+id, reg:Object.assign({
+      id:id, ts:h.ts, fecha:h.fecha, horaInicio:h.horaIni, horaFin:h.horaFin, fechaFin:'', tiempoMin:h.min,
+      maqId:m.id, maquina:m.n, maqNombre:m.n, maqTipo:m.t||'', maqFabricante:m.f||'', maqArea:m.a||'', criticidad:m.c||'',
+      parte:h.parte, tipo:h.esp, gravedad:h.grav, prioridad:'IMPORTANTE', causa:h.causa,
+      turno:turnoDeHora(+h.horaIni.split(':')[0]), mecanicos:h.mecs,
+      mecApertura:h.mecs[0], mecCierre: cerrada ? h.mecs[0] : null,
+      descripcion:h.desc, accion:h.accion, observaciones:h.obs, materiales:h.materiales, costeMateriales:0,
+      firmada:false, estado:h.estado, tsCierre: cerrada ? Date.now() : null
+    }, comunes)};
+  }
+  var idO = 'OT-'+h.ts;
+  return {ruta:'otros_trabajos/'+idO, reg:Object.assign({
+    id:idO, ts:h.ts, tipo:h.clase, maqId:m.id, maqNombre:m.n, maqArea:m.a||'',
+    desc: h.accion ? h.desc+' → '+h.accion : h.desc, motivo:h.desc, accion:h.accion, parte:h.parte,
+    fecha:h.fecha, horaIni:h.horaIni, horaFin:h.horaFin, durMin: h.horaFin ? h.min : null, mecs:h.mecs,
+    materiales: h.materiales.map(function(x){ return x.qty+' × '+x.desc+' ('+x.ref+')'; }).join(', '),
+    listaMateriales:h.materiales, estado:h.estado, obs:h.obs
+  }, comunes)};
+}
+
+function guardar(){
+  if(guardando) return;
+  var h = leerHoja(), f = faltan(h);
+  if(f){ toast('⚠️ Falta '+f); return; }
+  if(h.estado === 'RESUELTA' && h.checks.indexOf(false) !== -1 &&
+     !confirm('Hay comprobaciones sin marcar en "Antes de entregar la máquina".\n\n¿Guardar igualmente?')) return;
+  var r = construirRegistro(h);
+  guardando = true; $('btnGuardar').disabled = true;
+  var aviso = setTimeout(function(){ toast('📡 Sin conexión todavía. No cierres esta página hasta que confirme el guardado.', 8000); }, 6000);
+  DB.ref(r.ruta).set(r.reg).then(function(){
+    toast('✅ Intervención '+r.reg.numHoja+' guardada');
+    limpiar(false); cargarLista();
+  }).catch(function(e){
+    toast('❌ No se ha guardado: '+(e && e.message || 'error'), 6000);
+  }).then(function(){
+    clearTimeout(aviso); guardando = false; $('btnGuardar').disabled = false;
+  });
+}
+
+/* ── Hojas registradas ── */
+function cargarLista(){
+  Promise.all([DB.ref('averias').once('value'), DB.ref('otros_trabajos').once('value')]).then(function(s){
+    HOJAS = s.map(function(x){ return Object.values(x.val()||{}); }).reduce(function(a,b){ return a.concat(b); }, [])
+      .filter(function(r){ return r && r.hoja; })
+      .sort(function(a,b){ return b.ts - a.ts; }).slice(0,30);
+    $('lista').innerHTML = HOJAS.length ? HOJAS.map(function(r,i){
+      return '<div class="hist"><span><b>'+esc(fechaES(r.fecha))+' · '+esc(r.maqNombre)+'</b><small>'
+        + esc(r.causa !== undefined ? 'AVERÍA' : r.tipo)+' · '+esc((r.mecanicos||r.mecs||[]).join(', '))+' · '+esc(r.estado)+'</small></span>'
+        + '<button class="btn btn-sec" onclick="imprimirGuardada('+i+')">🖨</button></div>';
+    }).join('') : '<small>Todavía no hay hojas registradas.</small>';
+  }).catch(function(){ $('lista').innerHTML = '<small>No se han podido cargar.</small>'; });
+}
+
+/* ── Impresión A4 ── */
+function htmlHoja(d){
+  d = d || {};
+  var op = function(lista, val){ return lista.map(function(v){ return '<span class="op">'+((val||[]).indexOf(v)!==-1?'☒':'☐')+' '+esc(v)+'</span>'; }).join(''); };
+  var campo = function(k, v){ return '<td><div class="k">'+k+'</div><div class="lin">'+esc(v||'')+'</div></td>'; };
+  var caja = function(titulo, texto, alto){ return '<table><tr><td class="t">'+titulo+'</td></tr><tr><td class="box" style="height:'+alto+'px">'+esc(texto||'')+'</td></tr></table>'; };
+  var mats = (d.materiales||[]).slice(), filas = '';
+  for(var i = 0; i < Math.max(mats.length, 5); i++){
+    var m = mats[i] || {};
+    filas += '<tr><td class="lin">'+esc(m.qty||'')+'</td><td>'+esc(m.ref||'')+'</td><td>'+esc(m.desc||'')+'</td></tr>';
+  }
+  return '<div class="hp">'
+    + '<table class="cab"><tr><td style="width:24%"><b style="font-size:14px">PANALCOR S.L.</b><br>Mantenimiento</td>'
+    + '<td class="titulo">HOJA DE INTERVENCIÓN EN MÁQUINA</td><td style="width:22%"><div class="k">Nº hoja</div><div class="lin">'+esc(d.num||'')+'</div></td></tr></table>'
+    + '<table><tr>'+campo('Fecha',d.fecha)+campo('Hora inicio',d.horaIni)+campo('Hora fin',d.horaFin)+campo('Turno',d.turno)+'</tr></table>'
+    + '<table><tr>'+campo('Máquina',d.maquina)+campo('Área',d.area)+campo('Parte / componente',d.parte)+'</tr></table>'
+    + '<table><tr>'+campo('Mecánico/s',d.mecs)+'</tr></table>'
+    + '<table><tr><td class="t">Tipo de intervención</td></tr><tr><td>'+op(CLASES,[d.clase])+'</td></tr></table>'
+    + '<table><tr><td class="t" colspan="2">Si es avería</td></tr>'
+    + '<tr><td style="width:16%" class="k">Especialidad</td><td>'+op(ESPECIALIDADES,[d.esp])+'</td></tr>'
+    + '<tr><td class="k">Gravedad</td><td>'+op(GRAVEDADES,[d.grav])+'</td></tr>'
+    + '<tr><td class="k">Causa</td><td>'+op(CAUSAS,[d.causa])+'</td></tr></table>'
+    + caja('Qué pasaba / motivo', d.desc, 70)
+    + caja('Trabajo realizado', d.accion, 140)
+    + '<table><tr><td class="t" colspan="3">Repuestos y materiales</td></tr><tr><th style="width:10%">Cant.</th><th style="width:22%">Referencia</th><th>Descripción</th></tr>'+filas+'</table>'
+    + '<table><tr><td class="t">Antes de entregar la máquina</td></tr><tr><td>'
+    + CHECKS.map(function(c,i){ return (d.checks && d.checks[i] ? '☒' : '☐')+' '+esc(c); }).join('<br>') + '</td></tr></table>'
+    + '<table><tr><td class="t">Estado final</td></tr><tr><td>'+ESTADOS.map(function(e){ return '<span class="op">'+(d.estado===e[0]?'☒':'☐')+' '+esc(e[0])+'</span>'; }).join('')+'</td></tr></table>'
+    + caja('Observaciones / pendiente', d.obs, 42)
+    + '<table><tr><td style="width:50%;height:62px"><div class="k">Firma mecánico</div>'+(d.firma ? '<img class="firma" src="'+esc(d.firma)+'">' : (d.papel ? 'Firmada en la hoja en papel' : ''))+'</td>'
+    + '<td><div class="k">Conforme (encargado / producción)</div>'+esc(d.conforme||'')+'</td></tr></table>'
+    + '</div>';
+}
+function imprimir(d){ $('printArea').innerHTML = htmlHoja(d); setTimeout(function(){ window.print(); }, 150); }
+function imprimirEnBlanco(){ imprimir(null); }
+function imprimirGuardada(i){
+  var r = HOJAS[i]; if(!r) return;
+  var av = r.causa !== undefined;
+  imprimir({
+    num:r.numHoja, fecha:fechaES(r.fecha), horaIni:r.horaInicio||r.horaIni, horaFin:r.horaFin,
+    turno: r.turno || turnoDeHora(+String(r.horaIni||'0').split(':')[0]),
+    maquina:r.maqNombre, area:r.maqArea, parte:r.parte, mecs:(r.mecanicos||r.mecs||[]).join(', '),
+    clase: av ? 'AVERÍA' : r.tipo, esp: av ? r.tipo : '', grav:r.gravedad, causa:r.causa,
+    desc: av ? r.descripcion : (r.motivo||r.desc), accion:r.accion,
+    materiales: av ? r.materiales : r.listaMateriales,
+    checks:r.checks, estado:r.estado, obs: av ? r.observaciones : r.obs,
+    conforme:r.conforme, firma:r.firma, papel:r.hojaPapel
+  });
+}
+
+/* ── Inicio ── */
+if(!sesion()) location.replace('panalcor_inicio.html');
+chips('mecs', MECANICOS, 'checkbox');
+chips('clase', CLASES, 'radio');
+chips('esp', ESPECIALIDADES, 'radio');
+opciones('grav', GRAVEDADES); opciones('causa', CAUSAS); opciones('estado', ESTADOS);
+$('checks').innerHTML = CHECKS.map(function(c,i){ return '<label class="check"><input type="checkbox" id="chk'+i+'"> '+esc(c)+'</label>'; }).join('');
+cargarMaquinas();
+limpiar(false, true);
+
+DB.ref('config/mecanicos').once('value').then(function(s){
+  var v = s.val();
+  if(v && v.length){ var sel = marcados('mecs'); MECANICOS = v.filter(Boolean); chips('mecs', MECANICOS, 'checkbox');
+    $('mecs').querySelectorAll('input').forEach(function(c){ c.checked = sel.indexOf(c.value) !== -1; }); }
+}).catch(function(){}).then(function(){
+  return DB.ref('maquinas_extra').once('value').then(function(s){
+    Object.values(s.val()||{}).forEach(function(m){ if(!MAQUINAS.find(function(x){ return x.id===m.id; })) MAQUINAS.push(m); });
+    cargarMaquinas();
+  });
+}).catch(function(){}).then(function(){
+  var borr = null; try{ borr = localStorage.getItem(BORRADOR); }catch(e){}
+  var qr = new URLSearchParams(location.search).get('maq');
+  if(borr) recuperarBorrador();
+  else if(qr){ $('maq').value = qr; cargarPartes(); }
+  $('app').addEventListener('input', guardarBorrador);
+  $('app').addEventListener('change', function(){ verAveria(); guardarBorrador(); });
+});
+$('clase').addEventListener('change', verAveria);
+cargarLista();
+</script>
+<script src="session_tracker.js"></script>
+</body>
+</html>

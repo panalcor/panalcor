@@ -6,6 +6,16 @@ Formato: v1.MINOR.PATCH
 
 =====================================
 
+v1.8.1089 — 2026-12-27
+  - intervencion.html (NUEVA): hoja de intervención en máquina para
+    rellenar en tablet o imprimir en A4 y pasarla después. Las averías se
+    guardan en "averias" (cuentan en estadísticas e historial) y el resto
+    en "otros_trabajos". Incluye comprobaciones de seguridad e higiene
+    antes de entregar la máquina, firma y reimpresión de las registradas.
+  - panalcor_inicio.html: botón "Hoja de intervención" (mecánicos y admin).
+  - historial_maquina.html: el historial incluye también las
+    intervenciones que no son averías.
+
 v1.7.1079 — 2026-12-05
   - libro_maquina.html (NUEVA): libro de máquina A4 imprimible por equipo
     para inspecciones (RD 1215/1997, UNE-EN 13460). 11 apartados:
