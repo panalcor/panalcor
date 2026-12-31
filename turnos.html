@@ -1439,14 +1439,12 @@ function renderSaldos(){
     }).join('');
   const btn = document.getElementById('btnTraer');
   btn.style.display = hayAnterior ? '' : 'none';
-  btn.textContent = `⬇️ Traer lo pendiente de ${y-1}`;
+  btn.textContent = `⬇️ Traer días libres pendientes de ${y-1}`;
 }
 function traerPendiente(){
   const y = +document.getElementById('saldoAno').value;
   document.querySelectorAll('#saldoTabla input').forEach(inp => {
-    const b = balance(inp.dataset.k, y-1);
-    if(inp.dataset.f==='vacPend') inp.value = b.vacRe;
-    if(inp.dataset.f==='libres')  inp.value = b.libDisp;
+    if(inp.dataset.f==='libres') inp.value = balance(inp.dataset.k, y-1).libDisp;
   });
   saldosSinGuardar = true;
   showToast('Revisa las cifras y pulsa Guardar');
