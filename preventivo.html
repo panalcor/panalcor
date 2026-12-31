@@ -4005,7 +4005,8 @@ async function calcularAutoAsig(){
   if(esEnero){
     try {
       const snap = await _DB.ref(`config/pendiente_enero/${anio}`).once('value');
-      pendienteDic = snap.val() || {};
+      const v = snap.val() || [];
+      pendienteDic = Array.isArray(v) ? Object.fromEntries(v) : v;
     } catch(e){}
   }
 
@@ -4209,7 +4210,8 @@ async function confirmarAutoAsig(){
   // Si es diciembre, guardar pendiente enero en Firebase
   if(mes === 12 && window._pendienteEnero && Object.keys(window._pendienteEnero).length){
     try {
-      await _DB.ref(`config/pendiente_enero/${anio+1}`).set(window._pendienteEnero);
+      // Como lista de [máquina, mecánico]: hay máquinas con punto (M. PEGATINAS) y Firebase no lo admite en claves
+      await _DB.ref(`config/pendiente_enero/${anio+1}`).set(Object.entries(window._pendienteEnero));
       const nPend = Object.keys(window._pendienteEnero).length;
       renderAsigGrid(); poblarPlanMecanicos(); renderPlan(); cerrarAutoAsignar();
       alert(`✅ Asignación de Diciembre guardada.\n📦 ${nPend} máquinas guardadas como pendientes para Enero ${anio+1}.`);

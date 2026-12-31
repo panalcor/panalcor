@@ -6,6 +6,11 @@ Formato: v1.MINOR.PATCH
 
 =====================================
 
+v1.8.1109 — 2026-12-31
+  - preventivo.html: al confirmar la auto-asignación de diciembre fallaba el
+    guardado de las máquinas pendientes para enero, porque Firebase no admite
+    el punto de "M. PEGATINAS" en una clave.
+
 v1.8.1099 — 2026-12-27
   - admin.html → Mecánicos → Personal: nuevo estado "BAJA VOLUNTARIA (pide
     la cuenta)" con el último día de trabajo. Quita de Turnos lo posterior
