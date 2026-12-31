@@ -175,20 +175,6 @@ body{background:var(--navy-deep);color:var(--white);font-family:'Barlow',sans-se
 .dom-badge{background:rgba(52,152,219,0.18);color:#74b9ff;border-color:rgba(52,152,219,0.35)}
 .fest-item-dom{border-color:rgba(52,152,219,0.28);background:rgba(52,152,219,0.04)}
 
-/* ── HORAS NOCHE DOM ── */
-.hnd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
-.hnd-card{background:var(--navy-mid);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:16px}
-.hnd-name{font-weight:700;color:var(--gold-light);margin-bottom:8px;font-size:0.92rem}
-.hnd-val{font-size:2rem;font-weight:900;color:var(--purple);line-height:1}
-.hnd-label{font-size:0.62rem;color:rgba(255,255,255,0.35);letter-spacing:0.1em;text-transform:uppercase;margin:4px 0 12px}
-.hnd-btns{display:flex;gap:6px;flex-wrap:wrap}
-.hnd-btn{padding:6px 12px;border-radius:6px;cursor:pointer;font-family:'Barlow',sans-serif;font-size:0.78rem;font-weight:700;border:none;transition:all .15s}
-.hnd-add{background:rgba(155,89,182,0.22);color:var(--purple);border:1px solid rgba(155,89,182,0.38)}
-.hnd-add:hover{background:rgba(155,89,182,0.38)}
-.hnd-sub{background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.45);border:1px solid rgba(255,255,255,0.12)}
-.hnd-sub:hover{background:rgba(255,255,255,0.12)}
-.hnd-cobrar{background:rgba(46,204,113,0.13);color:var(--green);border:1px solid rgba(46,204,113,0.28)}
-.hnd-cobrar:hover{background:rgba(46,204,113,0.25)}
 
 /* ── CONFIG ── */
 .config-section{max-width:520px}
@@ -276,7 +262,6 @@ body{background:var(--navy-deep);color:var(--white);font-family:'Barlow',sans-se
 .empty{text-align:center;padding:36px 20px;color:rgba(255,255,255,0.28);font-size:0.95rem}
 @media(max-width:600px){
   .bolsas-grid{grid-template-columns:1fr}
-  .hnd-grid{grid-template-columns:1fr 1fr}
   .bolsa-edit-grid{grid-template-columns:1fr}
   .panel{padding:14px}
 }
@@ -310,7 +295,6 @@ if('serviceWorker' in navigator){
   <div class="tab" onclick="showTab('bolsas')">📊 Bolsas de días</div>
   <div class="tab" onclick="showTab('ausencias')">🏖️ Ausencias</div>
   <div class="tab" onclick="showTab('sabados')">📋 Sábados</div>
-  <div class="tab" onclick="showTab('horas')">🌙 Horas noche dom.</div>
   <div class="tab" onclick="showTab('config')">⚙️ Configuración</div>
 </div>
 
@@ -496,13 +480,6 @@ if('serviceWorker' in navigator){
     Alberto genera días libres por cada uno (configurable en ✏️ Ajustar). El resto cobra el día trabajado.
   </div>
   <div id="festList"><div class="empty">Sin festivos/domingos registrados</div></div>
-</div>
-
-<!-- ══ HORAS NOCHE DOM ══ -->
-<div class="panel" id="panel-horas">
-  <div class="sec-title">Horas extra — Noche domingo</div>
-  <p style="font-size:0.83rem;color:rgba(255,255,255,0.38);margin-bottom:18px;line-height:1.5">Cada domingo de turno noche genera horas extra. Se pueden acumular o cobrar/canjear.</p>
-  <div class="hnd-grid" id="hndGrid"></div>
 </div>
 
 <!-- ══ CONFIG ══ -->
@@ -692,10 +669,6 @@ if('serviceWorker' in navigator){
         <input type="number" id="bEditSabLib" min="0">
       </div>
       <div class="modal-field">
-        <label>Horas noche dom.</label>
-        <input type="number" id="bEditHnd" min="0">
-      </div>
-      <div class="modal-field">
         <label>Umbral sáb. (no generan día)</label>
         <input type="number" id="bEditSabUmbral" min="0" max="50">
         <div style="font-size:0.68rem;color:rgba(255,255,255,0.28);margin-top:3px">Ej: 10 → los 10 primeros no cuentan</div>
@@ -758,7 +731,6 @@ let S = {
   festivos: {},
   domingos: {},
   ausencias: {},
-  horasNocheDom: { '1':0,'2':0,'3':0,'4':0,'5':0 },
   config: {
     rotacionMec3:  { inicio:'', turnoInicio:'mañana' },
     tarStarter:    '4',
@@ -840,12 +812,10 @@ function initApp(){
     if(d.festivos)      S.festivos      = d.festivos;
     S.domingos = d.domingos || {};
     if(d.ausencias)     S.ausencias     = d.ausencias;
-    if(d.horasNocheDom) S.horasNocheDom = d.horasNocheDom;
     if(d.config)        S.config        = { ...S.config, ...d.config };
     [1,2,3,4,5].forEach(i => {
       const k = String(i);
       ensureBolsa(k);
-      if(!S.horasNocheDom[k]) S.horasNocheDom[k] = 0;
       if(!S.mecanicos[k]) S.mecanicos[k] = DEFAULT_MEC(i);
     });
     getAllMecIds().forEach(k => ensureBolsa(k));
@@ -866,7 +836,7 @@ function fbSet(path, value){ DB.ref('turnos/'+path).set(value); }
 //  TABS
 // ════════════════════════════════════════════
 function showTab(name){
-  const names = ['calendario','bolsas','ausencias','sabados','horas','config'];
+  const names = ['calendario','bolsas','ausencias','sabados','config'];
   document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', names[i]===name));
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.getElementById('panel-'+name).classList.add('active');
@@ -874,7 +844,6 @@ function showTab(name){
   if(name==='bolsas')    renderBolsas();
   if(name==='ausencias') renderAusencias();
   if(name==='sabados')   renderSabados();
-  if(name==='horas')     renderHoras();
   if(name==='config')    renderConfig();
 }
 function refreshAll(){
@@ -896,7 +865,6 @@ function refreshAll(){
   if(activeId==='panel-bolsas')    renderBolsas();
   if(activeId==='panel-ausencias') renderAusencias();
   if(activeId==='panel-sabados')   renderSabados();
-  if(activeId==='panel-horas')     renderHoras();
   if(activeId==='panel-config')    { renderConfig(); renderFestivosOficial(); }
 }
 
@@ -1488,7 +1456,6 @@ function renderBolsas(){
     const festGen   = festEx * festivosDias;
     const festDisf  = b.festivosDisfrutados || 0;
     const festDisp  = Math.max(0, festGen - festDisf);
-    const hnd      = S.horasNocheDom[k] || 0;
     const vPct     = Math.min(100, vacTot > 0 ? vUs/vacTot*100 : 0);
     const aPct     = Math.min(100, asuTot > 0 ? aUs/asuTot*100 : 0);
 
@@ -1540,7 +1507,6 @@ function renderBolsas(){
       ` : `
       <div class="bolsa-row"><span class="bolsa-lbl">Festivos/Dom. cobrados</span><span class="bolsa-val" style="color:var(--green)">${festEx} 💰</span></div>
       `}` : ''}
-      <div class="bolsa-row" style="margin-top:6px"><span class="bolsa-lbl">Horas noche dom.</span><span class="bolsa-val" style="color:var(--purple)">${hnd}h</span></div>
     </div>`;
   });
 }
@@ -1554,7 +1520,6 @@ function openBolsaModal(mecId){
   document.getElementById('bEditVac').value       = b.vacacionesUsadas || 0;
   document.getElementById('bEditAsu').value       = b.asuntosUsados    || 0;
   document.getElementById('bEditSabLib').value    = b.diasLibreSabado  || 0;
-  document.getElementById('bEditHnd').value       = S.horasNocheDom[mecId] || 0;
   document.getElementById('bEditSabUmbral').value  = mec?.sabUmbral    ?? 10;
   document.getElementById('bEditSabMult').value    = mec?.sabMult     ?? 1;
   document.getElementById('bEditFestDias').value   = mec?.festivosDias ?? 0;
@@ -1569,7 +1534,6 @@ function saveBolsaEdit(){
   S.bolsas[k].vacacionesUsadas = +document.getElementById('bEditVac').value||0;
   S.bolsas[k].asuntosUsados    = +document.getElementById('bEditAsu').value||0;
   S.bolsas[k].diasLibreSabado  = +document.getElementById('bEditSabLib').value||0;
-  S.horasNocheDom[k]           = +document.getElementById('bEditHnd').value||0;
   // Parámetros sábados: se guardan en mecanicos (son config del mecánico)
   if(!S.mecanicos[k]) S.mecanicos[k] = {};
   S.mecanicos[k].sabUmbral    = +document.getElementById('bEditSabUmbral').value ?? 10;
@@ -1577,7 +1541,6 @@ function saveBolsaEdit(){
   S.mecanicos[k].festivosDias = +document.getElementById('bEditFestDias').value  ?? 0;
   S.bolsas[k].festivosDisfrutados = +document.getElementById('bEditFestDisf').value || 0;
   fbSet('bolsas', S.bolsas);
-  fbSet('horasNocheDom', S.horasNocheDom);
   fbSet('mecanicos', S.mecanicos);
   closeModal('bolsaModal');
   renderBolsas();
@@ -1947,35 +1910,6 @@ function renderSabados(){
 }
 
 // ════════════════════════════════════════════
-//  HORAS NOCHE DOMINGO
-// ════════════════════════════════════════════
-function renderHoras(){
-  const grid = document.getElementById('hndGrid');
-  grid.innerHTML = '';
-  for(let i=1;i<=5;i++){
-    const k=String(i);
-    const nom=S.mecanicos[k]?.nombre||'Mec '+i;
-    const h=S.horasNocheDom[k]||0;
-    grid.innerHTML+=`<div class="hnd-card">
-      <div class="hnd-name">${nom}</div>
-      <div class="hnd-val">${h}h</div>
-      <div class="hnd-label">Acumuladas noche domingo</div>
-      <div class="hnd-btns">
-        <button class="hnd-btn hnd-add" onclick="adjHoras('${k}',1)">+1h</button>
-        <button class="hnd-btn hnd-sub" onclick="adjHoras('${k}',-1)">−1h</button>
-        <button class="hnd-btn hnd-cobrar" onclick="cobrarHoras('${k}')">Liquidar</button>
-      </div>
-    </div>`;
-  }
-}
-function adjHoras(k,d){ S.horasNocheDom[k]=Math.max(0,(S.horasNocheDom[k]||0)+d); fbSet('horasNocheDom',S.horasNocheDom); renderHoras(); }
-function cobrarHoras(k){
-  const h=S.horasNocheDom[k]||0;
-  if(!h){ showToast('No hay horas acumuladas'); return; }
-  if(confirm(`¿Liquidar ${h}h de ${S.mecanicos[k]?.nombre}?`)){ S.horasNocheDom[k]=0; fbSet('horasNocheDom',S.horasNocheDom); renderHoras(); showToast('Horas liquidadas'); }
-}
-
-// ════════════════════════════════════════════
 //  CONFIG
 // ════════════════════════════════════════════
 const CFG_PERFILES=['','Fijo noche','Fijo mañana / cubre noche','Rotativo 2 sem.','Flexible','Flexible'];
@@ -1992,8 +1926,6 @@ function renderConfig(){
   const rot=S.config.rotacionMec3||{};
   document.getElementById('rotInicioFecha').value  = rot.inicio||'';
   document.getElementById('rotInicioTurno').value  = rot.turnoInicio||'mañana';
-  document.getElementById('tarStarter').value      = S.config.tarStarter||'4';
-  document.getElementById('alexCovStarter').value  = S.config.alexCovStarter||'4';
   document.getElementById('cfgVac').value = S.config.vacTotal||22;
   document.getElementById('cfgAsu').value = S.config.asuTotal||4;
 
@@ -2028,11 +1960,6 @@ function saveRotacion(){
   if(!inicio){ showToast('Selecciona fecha de inicio'); return; }
   S.config.rotacionMec3={ inicio, turnoInicio:document.getElementById('rotInicioTurno').value };
   fbSet('config',S.config); renderCalendar(); showToast('Rotación configurada');
-}
-function saveRotacionExtra(){
-  S.config.tarStarter    = document.getElementById('tarStarter').value;
-  S.config.alexCovStarter= document.getElementById('alexCovStarter').value;
-  fbSet('config',S.config); renderCalendar(); showToast('Configuración guardada');
 }
 function saveCfgBolsas(){
   S.config.vacTotal=+document.getElementById('cfgVac').value||22;

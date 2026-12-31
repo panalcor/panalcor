@@ -6,6 +6,12 @@ Formato: v1.MINOR.PATCH
 
 =====================================
 
+v1.8.1159 — 2026-12-31
+  - turnos.html: se quita la pestaña "Horas noche dom." (no se usaba) y sus
+    contadores, que estaban todos a cero.
+  - turnos.html → Configuración: se arregla un error que impedía cargar los
+    días de vacaciones/asuntos y los mecánicos adicionales.
+
 v1.8.1149 — 2026-12-31
   - turnos.html → Sábados: apartado "Domingos trabajados — solo control"
     (quién trabajó y en qué turnos). No computa en bolsas, cobertura, partes
