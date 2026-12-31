@@ -2901,6 +2901,12 @@ function exportarExcel(){
    PLAN SEMANAL — CONSTANTES Y ESTADO
    ════════════════════════════════════════════ */
 const MAQUINAS = [...new Set(TAREAS.map(t => t.maquina))];
+// Frío y clima: reparto fijo entre GREGORIO y JOSE (no entran en la rotación ni en el
+// reparto de diciembre/enero). Para cambiar quién lleva una máquina, tocar aquí.
+const ASIG_FRIO = {
+  'FERMENTADORA RELAMPAGO':'GREGORIO', 'TUNEL 2':'GREGORIO', 'TUNEL 4':'GREGORIO', 'TUNEL 6':'GREGORIO', 'TUNEL 8':'GREGORIO', 'TUNEL 10 (2 TRUENO)':'GREGORIO', 'EVAPORATIVA 2':'GREGORIO',
+  'FERMENTADORA TRUENO':'JOSE', 'TUNEL 1':'JOSE', 'TUNEL 3':'JOSE', 'TUNEL 5':'JOSE', 'TUNEL 7':'JOSE', 'TUNEL 9 (1 TRUENO)':'JOSE', 'TUNEL PREFRIO':'JOSE', 'EVAPORATIVA 1':'JOSE', 'SECADOR CARROS':'JOSE',
+};
 const MEQ_DEFAULT = ['ALEX','RAFA','GREGORIO','JAVIER E','JAVIER H','RUBIEL','ALBERTO','JOSE'];
 
 const DIAS_ES  = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
@@ -2951,7 +2957,9 @@ const ST = {
     // (ver calcularAutoAsig), y las tareas afectadas se marcan "No disponible"
     // caso a caso en vez de reasignarse en bloque a un suplente — reasignar
     // toda la máquina sobrecargaba al suplente durante ausencias largas.
-    return base;
+    const conFrio = Object.assign({}, base);
+    Object.entries(ASIG_FRIO).forEach(([m, q]) => { if(!conFrio[m] || conFrio[m] === '—') conFrio[m] = q; });
+    return conFrio;
   },
   ausencias: () => {
     const mk = mesKey(curMes.year, curMes.month);
@@ -4150,6 +4158,13 @@ async function calcularAutoAsig(){
   if(esEnero && Object.keys(pendienteDic).length){
     Object.assign(asigNueva, pendienteDic);
   }
+
+  // Frío y clima, siempre a su mecánico fijo (todo el mes, también en diciembre)
+  Object.entries(ASIG_FRIO).forEach(([m, q]) => {
+    if(!MAQUINAS.includes(m)) return;
+    asigNueva[m] = q;
+    delete window._pendienteEnero[m];
+  });
 
   // Guardar propuesta para confirmar (incluye qué mecánico inicia la rotación y el mes)
   window._autoAsigPropuesta = asigNueva;

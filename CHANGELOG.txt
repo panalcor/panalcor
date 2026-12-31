@@ -6,6 +6,11 @@ Formato: v1.MINOR.PATCH
 
 =====================================
 
+v1.8.1129 — 2026-12-31
+  - Preventivo: las máquinas de frío y clima quedan repartidas fijas entre
+    GREGORIO y JOSE (antes salían sin mecánico). Aplicado también a los meses
+    publicados sin ellas (con copia previa).
+
 v1.8.1119 — 2026-12-31
   - Preventivo: el total incluye TODAS las tareas (hechas, pendientes y no
     disponibles), así el % de cumplimiento baja cuando falta un mecánico.
