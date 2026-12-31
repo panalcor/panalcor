@@ -20,6 +20,7 @@
 <!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="prev_slots.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
@@ -3214,7 +3215,7 @@ function _abrirInformePrev(mes, mesLabel, year, month, tareas, compData, secs){
   }
   function estadoBadge(comp, fechaPlan){
     if(!comp) return '<span style="color:#aaa">— PENDIENTE</span>';
-    if(comp.noDisponible) return '<span style="color:#9b59b6">🏖 NO DISPONIBLE</span>';
+    if(comp.noDisponible) return '<span style="color:#9b59b6">🏖 '+prevEtiquetaND(comp)+'</span>';
     var fp = fechaPlan || comp.fechaPlan || '';
     var tarde = !!comp.retraso || !!(comp.fechaReal && fp && comp.fechaReal > fp);
     return tarde
@@ -3224,30 +3225,25 @@ function _abrirInformePrev(mes, mesLabel, year, month, tareas, compData, secs){
 
   // ── construir slots planos ─────────────────────────────────
   // cada slot = { tarea, maquina, frecuencia, mecanico, wi, fechaPlan, comp }
-  // Las tareas marcadas "No disponible" (ausencia) se excluyen aquí mismo, así
-  // ningún desglose posterior (mecánico/máquina/semana/día) las cuenta como
-  // pendientes ni penaliza el % de cumplimiento de nadie.
+  // Todas las tareas cuentan en el total, con o sin fecha. Las "No disponible"
+  // (ausencia) no están hechas: bajan el % de cumplimiento.
   var slots = [];
-  var noDisponibleCount = 0;
   tareas.forEach(function(t){
-    var fechas = t.fechas || {};
-    Object.keys(fechas).forEach(function(wi){
-      var fp = fechas[wi];
-      if(typeof fp !== 'string') return;
-      var clave = t.id+'_'+wi;
-      var comp = compData[clave]||null;
-      if(comp && comp.noDisponible){ noDisponibleCount++; return; }
+    if(t.frecuencia === 'DIARIO') return;
+    prevHuecos(t, mes).forEach(function(h){
+      var comp = compData[t.id+'_'+h.wi]||null;
       slots.push({
-        id: t.id, wi: wi, tarea: t.tarea||'', maquina: t.maquina||'SIN MÁQUINA',
+        id: t.id, wi: h.wi, tarea: t.tarea||'', maquina: t.maquina||'SIN MÁQUINA',
         frecuencia: (t.frecuencia||'').toUpperCase(), mecanico: t.mecanico||'SIN ASIGNAR',
-        fechaPlan: fp, comp: comp
+        fechaPlan: h.fecha, inicio: h.dias[0], comp: comp, hecha: prevHecha(comp)
       });
     });
   });
 
   var totalSlots = slots.length;
-  var hechos     = slots.filter(function(s){ return s.comp; }).length;
-  var pendientes = totalSlots - hechos;
+  var hechos     = slots.filter(function(s){ return s.hecha; }).length;
+  var noDisponibleCount = slots.filter(function(s){ return s.comp && s.comp.noDisponible; }).length;
+  var pendientes = totalSlots - hechos - noDisponibleCount;
   var retrasos   = slots.filter(function(s){ return s.comp && s.comp.retraso; }).length;
   var pctGen     = totalSlots ? Math.round(hechos/totalSlots*100) : 0;
   var fd = new Date().toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'});
@@ -3287,9 +3283,9 @@ function _abrirInformePrev(mes, mesLabel, year, month, tareas, compData, secs){
     body += '<div class="kg">'
       +'<div class="kb"><div class="kn" style="color:#2980b9">'+totalSlots+'</div><div class="kl">Total slots</div></div>'
       +'<div class="kb"><div class="kn" style="color:#1e8449">'+hechos+'</div><div class="kl">Realizados</div></div>'
-      +'<div class="kb"><div class="kn" style="color:#c0392b">'+pendientes+'</div><div class="kl">Pendientes</div></div>'
+      +'<div class="kb"><div class="kn" style="color:#c0392b">'+pendientes+'</div><div class="kl">Pendientes · '+(totalSlots?Math.round(pendientes/totalSlots*100):0)+'%</div></div>'
       +'<div class="kb"><div class="kn" style="color:#e67e22">'+retrasos+'</div><div class="kl">Con retraso</div></div>'
-      +'<div class="kb"><div class="kn" style="color:#9b59b6">'+noDisponibleCount+'</div><div class="kl">No disponible</div></div>'
+      +'<div class="kb"><div class="kn" style="color:#9b59b6">'+noDisponibleCount+'</div><div class="kl">Ausencia · '+(totalSlots?Math.round(noDisponibleCount/totalSlots*100):0)+'%</div></div>'
       +'<div class="kb"><div class="kn" style="color:'+pctColor(pctGen)+'">'+pctGen+'%</div><div class="kl">Cumplimiento</div></div>'
       +'</div>';
   }
@@ -3299,16 +3295,17 @@ function _abrirInformePrev(mes, mesLabel, year, month, tareas, compData, secs){
     var mecMap = {};
     slots.forEach(function(s){
       var m = s.mecanico;
-      if(!mecMap[m]) mecMap[m] = {done:0,retr:0,total:0,slots:[]};
+      if(!mecMap[m]) mecMap[m] = {done:0,retr:0,nd:0,total:0,slots:[]};
       mecMap[m].total++;
-      if(s.comp){ mecMap[m].done++; if(s.comp.retraso) mecMap[m].retr++; }
+      if(s.hecha){ mecMap[m].done++; if(s.comp.retraso) mecMap[m].retr++; }
+      else if(s.comp) mecMap[m].nd++;
       mecMap[m].slots.push(s);
     });
     body += '<div class="sh">👷 Por mecánico</div>'
-      +'<table><thead><tr><th>Mecánico</th><th class="tc">Realizadas</th><th class="tc">Pendientes</th><th class="tc">Retrasos</th><th class="tc">% Cumplimiento</th></tr></thead><tbody>';
+      +'<table><thead><tr><th>Mecánico</th><th class="tc">Realizadas</th><th class="tc">Pendientes</th><th class="tc">Ausencia</th><th class="tc">Retrasos</th><th class="tc">% Cumplimiento</th></tr></thead><tbody>';
     Object.keys(mecMap).sort().forEach(function(m){
       var d=mecMap[m]; var p=d.total?Math.round(d.done/d.total*100):0;
-      body+='<tr><td><b>'+m+'</b></td><td class="tc">'+d.done+'</td><td class="tc">'+(d.total-d.done)+'</td><td class="tc">'+d.retr+'</td>'
+      body+='<tr><td><b>'+m+'</b></td><td class="tc">'+d.done+'</td><td class="tc">'+(d.total-d.done-d.nd)+'</td><td class="tc">'+d.nd+(d.nd?' ('+Math.round(d.nd/d.total*100)+'%)':'')+'</td><td class="tc">'+d.retr+'</td>'
         +'<td class="tc"><b style="color:'+pctColor(p)+'">'+p+'%</b></td></tr>';
     });
     body += '</tbody></table>';
@@ -3331,7 +3328,7 @@ function _abrirInformePrev(mes, mesLabel, year, month, tareas, compData, secs){
     slots.forEach(function(s){
       if(!maqMap[s.maquina]) maqMap[s.maquina]={done:0,total:0,slots:[]};
       maqMap[s.maquina].total++;
-      if(s.comp) maqMap[s.maquina].done++;
+      if(s.hecha) maqMap[s.maquina].done++;
       maqMap[s.maquina].slots.push(s);
     });
     body += '<div class="sh">🏭 Por máquina</div>';
@@ -3357,9 +3354,9 @@ function _abrirInformePrev(mes, mesLabel, year, month, tareas, compData, secs){
     }
     var semMap={};
     slots.forEach(function(s){
-      var sw='Semana '+semanaDelMes(s.fechaPlan);
+      var sw='Semana '+semanaDelMes(s.fechaPlan || s.inicio);
       if(!semMap[sw]) semMap[sw]={done:0,retr:0,total:0,slots:[]};
-      semMap[sw].total++; if(s.comp){semMap[sw].done++;if(s.comp.retraso)semMap[sw].retr++;}
+      semMap[sw].total++; if(s.hecha){semMap[sw].done++;if(s.comp.retraso)semMap[sw].retr++;}
       semMap[sw].slots.push(s);
     });
     body += '<div class="sh">📅 Por semana</div>'
@@ -3388,14 +3385,14 @@ function _abrirInformePrev(mes, mesLabel, year, month, tareas, compData, secs){
     var diaMap={};
     slots.forEach(function(s){
       if(!diaMap[s.fechaPlan]) diaMap[s.fechaPlan]={done:0,total:0,slots:[]};
-      diaMap[s.fechaPlan].total++; if(s.comp) diaMap[s.fechaPlan].done++;
+      diaMap[s.fechaPlan].total++; if(s.hecha) diaMap[s.fechaPlan].done++;
       diaMap[s.fechaPlan].slots.push(s);
     });
     body += '<div class="sh">📆 Por día</div>';
     Object.keys(diaMap).sort().forEach(function(fecha){
       var d=diaMap[fecha];
       var dow=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'][new Date(fecha+'T12:00:00').getDay()];
-      body += '<div class="blk"><b>'+dow+' '+fmtD(fecha)+'</b>'+pctBadge(d.done,d.total)+'</div>'
+      body += '<div class="blk"><b>'+(fecha ? dow+' '+fmtD(fecha) : 'Sin fecha')+'</b>'+pctBadge(d.done,d.total)+'</div>'
         +'<table><thead><tr><th>Máquina</th><th>Tarea</th><th>Mecánico</th><th>Estado</th></tr></thead><tbody>';
       d.slots.forEach(function(s){
         body+='<tr><td class="fc">'+s.maquina+'</td><td>'+s.tarea+'</td><td>'+s.mecanico+'</td>'

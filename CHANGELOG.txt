@@ -6,6 +6,19 @@ Formato: v1.MINOR.PATCH
 
 =====================================
 
+v1.8.1119 — 2026-12-31
+  - Preventivo: el total incluye TODAS las tareas (hechas, pendientes y no
+    disponibles), así el % de cumplimiento baja cuando falta un mecánico.
+    Vale para seguimiento, historial, informes, parte por mecánico, calendario,
+    Mis Tareas y el informe de admin. Nuevo fichero común prev_slots.js.
+  - Las semanas sin fecha porque el mecánico faltó entera también cuentan.
+  - Las no hechas por ausencia se muestran "NO REALIZADA · VACACIONES /
+    BAJA / DÍA LIBRE…" y llevan fecha; al publicar también se les pone.
+  - "Rellenar": un día libre es ausencia, y corrige lo autorrellenado en un día
+    en el que después se apuntó una ausencia.
+  - Datos (con copia previa): 258 tareas hechas en días de ausencia pasan a
+    "No disponible" y se añaden 901 que no tenían registro.
+
 v1.8.1109 — 2026-12-31
   - preventivo.html: al confirmar la auto-asignación de diciembre fallaba el
     guardado de las máquinas pendientes para enero, porque Firebase no admite

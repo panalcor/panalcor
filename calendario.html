@@ -458,11 +458,11 @@ function aplicarFiltro(){
 
 /* ══ STATS ══ */
 function actualizarStats(){
-  // "No disponible" (ausencia) se excluye del total para no distorsionar el % de cumplimiento
+  // Todas las tareas cuentan en el total; las "No disponible" no están hechas ni pendientes
   var ausentes = _tareas.filter(function(t){ return t.noDisponible; }).length;
-  var total  = _tareas.length - ausentes;
+  var total  = _tareas.length;
   var hechas = _tareas.filter(function(t){ return t.hecho; }).length;
-  var pend   = total - hechas;
+  var pend   = total - hechas - ausentes;
   var pct    = total ? Math.round(hechas/total*100) : 0;
   document.getElementById('stTotal').textContent = total;
   document.getElementById('stDone').textContent  = hechas;

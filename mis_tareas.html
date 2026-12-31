@@ -269,6 +269,7 @@ header {
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="prev_slots.js"></script>
 <script>
 const _FB_CFG = {
   apiKey:"AIzaSyC_AJEkrbWqfE65Mt_f5V0LfemPJc10UuU",
@@ -402,17 +403,25 @@ function getSlotsOf(t){
 }
 
 // ── Stats ──
-function actualizarStats(tareas){
-  let total=0,hechas=0;
+// Todas las tareas cuentan en el total; las "no disponible" no son hechas ni pendientes
+function contar(tareas){
+  const mk=mesKey(curMes.year,curMes.month);
+  let total=0,hechas=0,nd=0;
   tareas.forEach(t=>{
-    getSlotsOf(t).forEach(([wi])=>{
+    if(t.frecuencia==='DIARIO') return;
+    prevHuecos(t,mk).forEach(h=>{
       total++;
-      if(_comp[`${t.id}_${wi}`]) hechas++;
+      const c=_comp[`${t.id}_${h.wi}`];
+      if(prevHecha(c)) hechas++; else if(c) nd++;
     });
   });
+  return {total,hechas,nd};
+}
+function actualizarStats(tareas){
+  const {total,hechas,nd}=contar(tareas);
   document.getElementById('statsBar').style.display='flex';
   document.getElementById('statHechas').textContent='✓ '+hechas+' hechas';
-  document.getElementById('statPend').textContent=(total-hechas)+' pendientes';
+  document.getElementById('statPend').textContent=(total-hechas-nd)+' pendientes'+(nd?' · '+nd+' no disponibles':'');
   const pct=total?Math.round(hechas/total*100):0;
   document.getElementById('progFill').style.width=pct+'%';
   document.getElementById('progPct').textContent=pct+'%';
@@ -480,8 +489,7 @@ function renderPorMaquina(tareas, shared, mk){
   html+=`<div class="maq-grid">`;
   maqNames.forEach(maq=>{
     const tasks=byMaq[maq];
-    let total=0,hechas=0;
-    tasks.forEach(t=>getSlotsOf(t).forEach(([wi])=>{ total++; if(_comp[`${t.id}_${wi}`]) hechas++; }));
+    const {total,hechas}=contar(tasks);
     const pct=total?Math.round(hechas/total*100):0;
     const col=pct===100?'var(--green)':pct>0?'var(--gold)':'rgba(255,255,255,.25)';
     const cardId='mc_'+maq.replace(/[^a-zA-Z0-9]/g,'_');
@@ -567,7 +575,7 @@ function renderPorTarea(tareas, shared, mk){
         const maqLbl=escH(t.maquina)+(lbl?` <span style="color:var(--text-dim);font-size:.72rem">(${lbl})</span>`:'');
         let btnHtml='';
         if(comp&&comp.noDisponible){
-          btnHtml=`<span class="ausente-tag">🏖️ NO DISPONIBLE</span><button class="btn-mark btn-mark-done"
+          btnHtml=`<span class="ausente-tag">🏖️ ${prevEtiquetaND(comp)}</span><button class="btn-mark btn-mark-done"
             onclick="marcarHecha(${t.id},'${wi}','${mesKey(curMes.year,curMes.month)}',this,document.getElementById('${inputId}').value)">
             ✓</button>`;
         } else if(hecha){
@@ -663,7 +671,7 @@ function taskRowHtml(t, mk){
     const lbl=slotLabel(t,wi,slots.length);
     let btnHtml='';
     if(comp&&comp.noDisponible){
-      btnHtml=`<span class="ausente-tag">🏖️ NO DISPONIBLE</span><button class="btn-mark btn-mark-done"
+      btnHtml=`<span class="ausente-tag">🏖️ ${prevEtiquetaND(comp)}</span><button class="btn-mark btn-mark-done"
         onclick="marcarHecha(${t.id},'${wi}','${mk}',this,document.getElementById('${inputId}').value)">
         ✓</button>`;
     } else if(comp){
@@ -709,7 +717,7 @@ function sharedCardHtml(t, mk){
     const hecha=!!(comp&&!comp.autoRelleno);
     let accionHtml;
     if(comp&&comp.noDisponible){
-      accionHtml=`<span class="ausente-tag">🏖️ NO DISPONIBLE</span>
+      accionHtml=`<span class="ausente-tag">🏖️ ${prevEtiquetaND(comp)}</span>
         <button class="btn-mark btn-mark-done" onclick="marcarHecha(${t.id},'${wi}','${mk}',this,document.getElementById('${inputId}').value)">✓</button>`;
     } else if(hecha){
       accionHtml=`<span class="done-tag">✅ Hecha</span>

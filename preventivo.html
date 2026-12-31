@@ -14,6 +14,7 @@
 <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="prev_slots.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -906,7 +907,7 @@ if('serviceWorker' in navigator){
         <option value="">Todos los estados</option>
         <option value="hecha">✓ Hechas</option>
         <option value="pendiente">— Pendientes</option>
-        <option value="ausente">🏖️ No disponible</option>
+        <option value="ausente">🏖️ No realizada (ausencia)</option>
       </select>
       <button type="button" class="seg-load-btn" onclick="cargarSeguimiento()">Cargar</button>
       <button type="button" class="seg-load-btn" onclick="imprimirInformeSeguimiento()" style="background:rgba(201,162,39,0.15);border-color:rgba(201,162,39,0.4);color:var(--gold)">🖨️ Imprimir</button>
@@ -3114,7 +3115,7 @@ function _fechaSlot(mkData, taskId, wi) {
 function _marcaHecho(taskId, wi) {
   const c = _compPlan[`${taskId}_${wi}`];
   if(!c) return '';
-  if(c.noDisponible) return `<span title="No disponible (ausencia)" style="font-size:0.7rem">🏖️</span>`;
+  if(c.noDisponible) return `<span title="${prevEtiquetaND(c)}" style="font-size:0.7rem">🏖️</span>`;
   const tip = c.fechaReal ? `Hecha el ${c.fechaReal}${c.mecanico ? ' · '+c.mecanico : ''}` : 'Hecha';
   return `<span title="${escHtml(tip)}" style="font-size:0.72rem;font-weight:700;color:#00b894">✓</span>`;
 }
@@ -3498,7 +3499,7 @@ async function publicarPlan() {
       msgOk += `\n\nFechas completadas automáticamente: ${relleno.filled} nueva${relleno.filled!==1?'s':''}`
         + (relleno.reutilizadas ? `, ${relleno.reutilizadas} recuperada${relleno.reutilizadas!==1?'s':''} del plan ya publicado` : '') + '.';
     }
-    if(relleno.sinAsignar) msgOk += `\n⚠️ ${relleno.sinAsignar} hueco${relleno.sinAsignar!==1?'s':''} sin fecha porque el mecánico está ausente todo el periodo.`;
+    if(relleno.enAusencia) msgOk += `\n⚠️ ${relleno.enAusencia} caen en una ausencia del mecánico: al rellenar saldrán como "no realizada".`;
     alert(msgOk);
     // Notificar a mecánicos asignados via FCM
     if(typeof fcmEnviar === 'function') {
@@ -3548,19 +3549,19 @@ async function rellenarMesVencido(hastaHoy) {
     alert('⚠️ Error al leer Firebase: ' + e.message); return;
   }
 
-  const AUSENTES_ESTADO = ['vacaciones','baja','sancion','asunto','guardia'];
+  const AUSENTES_ESTADO = ['vacaciones','baja','sancion','asunto','guardia','libre'];
   function _mecAusenteEn(nombreMec, ds) {
     const mecId = mecNombreAId[nombreMec];
     if(!mecId) return false;
     if(mecFin[mecId] && ds > mecFin[mecId]) return true;
     const dayEntry = diasFB[ds]?.[mecId];
     if(dayEntry) {
-      if(AUSENTES_ESTADO.includes(dayEntry.estado)) return true;
-      if(dayEntry.turno === 'st') return true;
+      if(AUSENTES_ESTADO.includes(dayEntry.estado)) return dayEntry.estado;
+      if(dayEntry.turno === 'st') return 'sin turno';
     }
     for(const aus of Object.values(ausenciasFB)) {
       if(String(aus.mecId) !== String(mecId)) continue;
-      if(ds >= aus.desde && ds <= aus.hasta) return true;
+      if(ds >= aus.desde && ds <= aus.hasta) return aus.tipo || 'ausencia';
     }
     return false;
   }
@@ -3621,11 +3622,21 @@ async function rellenarMesVencido(hastaHoy) {
     const slots = slotsDe(t);
     slots.forEach(([wi, fechaPlan]) => {
       const clave = `${t.id}_${wi}`;
-      if(completados[clave]) return; // ya marcada por el mecánico, no tocar
+      const previa = completados[clave];
+      if(previa) {
+        // Si se rellenó sola y luego se apuntó una ausencia ese día, deja de contar como hecha
+        const motPrevia = previa.autoRelleno && previa.hecho && _mecAusenteEn(mecanico, previa.fechaReal || fechaPlan);
+        if(motPrevia) {
+          updates[clave] = { hecho:false, noDisponible:true, motivo:motPrevia, fechaPlan, mecanico, autoRelleno:true, ts:Date.now() };
+          noDisponibles++;
+        }
+        return; // lo ya marcado no se toca
+      }
       const idx = slotIdx++;
       // Si el mecánico estaba ausente ese día, no se da por hecha: se marca "no disponible"
-      if(_mecAusenteEn(mecanico, fechaPlan)) {
-        updates[clave] = { hecho:false, noDisponible:true, motivo:'ausencia', mecanico, autoRelleno:true, ts:Date.now() };
+      const motivo = _mecAusenteEn(mecanico, fechaPlan);
+      if(motivo) {
+        updates[clave] = { hecho:false, noDisponible:true, motivo, fechaPlan, mecanico, autoRelleno:true, ts:Date.now() };
         noDisponibles++;
         return;
       }
@@ -3637,6 +3648,18 @@ async function rellenarMesVencido(hastaHoy) {
       if(hastaHoy && fechaReal > hoy) { fechaReal = fechaPlan; esRetraso = false; }
       updates[clave] = { hecho:true, fechaReal, fechaPlan, mecanico, autoRelleno:true, retraso:esRetraso, ts:Date.now() };
       rellenas++;
+    });
+  });
+
+  // Huecos sin fecha porque el mecánico faltó todo el periodo: "no disponible"
+  tareasFiltradas.forEach(t => {
+    const mecanico = t.mecanico || '—';
+    prevHuecos(t, mk).forEach(h => {
+      const clave = `${t.id}_${h.wi}`;
+      if(h.fecha || completados[clave] || (hastaHoy && h.dias[h.dias.length-1] > hoy)) return;
+      if(!h.dias.every(ds => _mecAusenteEn(mecanico, ds))) return;
+      updates[clave] = { hecho:false, noDisponible:true, motivo:_mecAusenteEn(mecanico, h.dias[0]), fechaPlan:h.dias[0], mecanico, autoRelleno:true, ts:Date.now() };
+      noDisponibles++;
     });
   });
 
@@ -3708,7 +3731,7 @@ async function _completarFechasMes(year, month) {
     });
   } catch(e) {}
 
-  const AUSENTES_ESTADO = ['vacaciones','baja','sancion','asunto','guardia'];
+  const AUSENTES_ESTADO = ['vacaciones','baja','sancion','asunto','guardia','libre'];
 
   function mecIsOffOn(mecId, ds) {
     if(mecFin[mecId] && ds > mecFin[mecId]) return true;
@@ -3728,7 +3751,8 @@ async function _completarFechasMes(year, month) {
 
   function pickRandom(days, mecId) {
     const available = days.filter(ds => !mecIsOffOn(mecId, ds));
-    if(!available.length) return null; // mecánico ausente todo el periodo: no forzar fecha
+    // Ausente todo el periodo: se le pone día igualmente y saldrá como "no realizada"
+    if(!available.length) { enAusencia++; return days[0]; }
     return available[Math.floor(Math.random()*available.length)];
   }
 
@@ -3738,7 +3762,7 @@ async function _completarFechasMes(year, month) {
   }
 
   let filled = 0;
-  let sinAsignar = 0;
+  let sinAsignar = 0, enAusencia = 0;
 
   getCatalogoEffectivo().filter(t => FREQS_AUTO.includes(t.frecuencia)).forEach(t => {
     const mecNombre = asig[t.maquina] || '';
@@ -3773,7 +3797,7 @@ async function _completarFechasMes(year, month) {
   });
 
   ST.setFechasMes(all);
-  return { filled, sinAsignar, reutilizadas };
+  return { filled, sinAsignar, enAusencia, reutilizadas };
 }
 
 /* ════ AJUSTES ════ */
@@ -4345,7 +4369,7 @@ async function cargarSeguimiento(mkOverride) {
       return;
     }
 
-    _segData = { tareas: tareasConMec, compData };
+    _segData = { tareas: tareasConMec, compData, mk };
     renderSeguimiento(tareasConMec, compData,
       document.getElementById('segMecFilt').value,
       document.getElementById('segEstFilt').value);
@@ -4360,14 +4384,7 @@ function renderSeguimiento(tareas, compData, filtMec, filtEst) {
   const slots = [];
   tareas.forEach(t => {
     if(t.frecuencia === 'DIARIO') return; // gestionado en mantenimiento diario
-    const frecs = Object.keys(t.fechas || {});
-    if(!frecs.length) {
-      slots.push({ t, slotKey: t.id+'_0', fechaPlan:'', wi:'0' });
-    } else {
-      frecs.forEach(wi => {
-        slots.push({ t, slotKey: t.id+'_'+wi, fechaPlan: t.frecuencia==='DIARIO'?'Cada día':(t.fechas[wi]||''), wi });
-      });
-    }
+    prevHuecos(t, _segData.mk).forEach(h => slots.push({ t, slotKey: t.id+'_'+h.wi, fechaPlan: h.fecha, wi: h.wi }));
   });
 
   // Aplicar filtros
@@ -4377,16 +4394,16 @@ function renderSeguimiento(tareas, compData, filtMec, filtEst) {
   if(filtEst === 'pendiente')  visible = visible.filter(s => !compData[s.slotKey]);
   if(filtEst === 'ausente')    visible = visible.filter(s => compData[s.slotKey] && compData[s.slotKey].noDisponible);
 
-  // Resumen — "No disponible" (ausencia) se excluye del % de cumplimiento
+  // Resumen — todas las tareas cuentan en el total; las "No disponible" no están hechas
   const noDisp  = slots.filter(s => compData[s.slotKey] && compData[s.slotKey].noDisponible).length;
-  const total   = slots.length - noDisp;
-  const hechos  = slots.filter(s => compData[s.slotKey] && !compData[s.slotKey].noDisponible).length;
-  const pend    = total - hechos;
+  const total   = slots.length;
+  const hechos  = slots.filter(s => prevHecha(compData[s.slotKey])).length;
+  const pend    = total - hechos - noDisp;
   const pct     = total ? Math.round(hechos/total*100) : 0;
   document.getElementById('segResumen').innerHTML = `
     <span class="seg-chip" style="background:rgba(39,174,96,0.15);border-color:rgba(39,174,96,0.3);color:#27ae60">✓ Hechas <b>${hechos}</b></span>
     <span class="seg-chip" style="background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.15);color:var(--text-dim)">— Pendientes <b>${pend}</b></span>
-    <span class="seg-chip" style="background:rgba(155,89,182,0.12);border-color:rgba(155,89,182,0.3);color:#c39bd3">🏖️ No disponible <b>${noDisp}</b></span>
+    <span class="seg-chip" style="background:rgba(155,89,182,0.12);border-color:rgba(155,89,182,0.3);color:#c39bd3">🏖️ No realizadas (ausencia) <b>${noDisp}</b></span>
     <span class="seg-chip" style="background:rgba(201,162,39,0.12);border-color:rgba(201,162,39,0.3);color:var(--gold)">Total <b>${total}</b></span>
     <span class="seg-chip" style="background:rgba(116,185,255,0.12);border-color:rgba(116,185,255,0.3);color:#74b9ff">% Cumplimiento <b>${pct}%</b></span>`;
 
@@ -4412,17 +4429,16 @@ function renderSeguimiento(tareas, compData, filtMec, filtEst) {
     const frq = t.frecuencia || 'OTRO';
     mecTareasUnicas[m][frq] = (mecTareasUnicas[m][frq] || 0) + 1;
   });
-  // Contar slots (para % cumplimiento) — las tareas marcadas "No disponible" (ausencia)
-  // no cuentan ni como hechas ni como incumplidas, se excluyen del cálculo
+  // Contar slots (para % cumplimiento): todos al total, "No disponible" no suma como hecha
   slots.forEach(s => {
     const c = compData[s.slotKey];
-    if(c && c.noDisponible) return;
     const m = s.t.mecanico || '—';
-    if(!mecStats[m]) mecStats[m] = {total:0, hechos:0};
+    if(!mecStats[m]) mecStats[m] = {total:0, hechos:0, nd:0};
     mecStats[m].total++;
-    if(c) mecStats[m].hechos++;
+    if(prevHecha(c)) mecStats[m].hechos++;
+    else if(c) mecStats[m].nd++;
   });
-  const totalSlots = slots.filter(s => !(compData[s.slotKey] && compData[s.slotKey].noDisponible)).length || 1;
+  const totalSlots = slots.length || 1;
   const mecEntries = Object.entries(mecStats).sort((a,b) => a[0].localeCompare(b[0]));
   let progHtml = '', cargaHtml = '';
   mecEntries.forEach(([m, st]) => {
@@ -4431,7 +4447,7 @@ function renderSeguimiento(tareas, compData, filtMec, filtEst) {
     progHtml += `<div class="prog-card">
       <div class="prog-name">👷 ${escHtml(m)}</div>
       <div class="prog-bar-bg"><div class="prog-bar-fill" style="width:${p}%;background:${colorP}"></div></div>
-      <div class="prog-label"><span>${st.hechos}/${st.total} slots</span><b>${p}%</b></div>
+      <div class="prog-label"><span>${st.hechos}/${st.total} slots${st.nd?' · 🏖️ '+st.nd:''}</span><b>${p}%</b></div>
     </div>`;
     const c = Math.round(st.total/totalSlots*100);
     const colorC = c>=25?'#9b59b6':c>=15?'#3498db':'#74b9ff';
@@ -4470,7 +4486,7 @@ function renderSeguimiento(tareas, compData, filtMec, filtEst) {
     const cfg  = FREQ_CFG[t.frecuencia] || {color:'#fff',bg:'rgba(255,255,255,0.05)',border:'rgba(255,255,255,0.2)'};
     let estadoHtml, fechaReal = '';
     if(comp && comp.noDisponible) {
-      estadoHtml = `<span class="seg-estado-ausente">🏖️ NO DISPONIBLE</span>`;
+      estadoHtml = `<span class="seg-estado-ausente">🏖️ ${prevEtiquetaND(comp)}</span>`;
     } else if(comp) {
       if(comp.retraso) {
         estadoHtml = `<span class="seg-estado-auto">⏰ FUERA PLAZO</span>`;
@@ -4516,44 +4532,39 @@ function imprimirInformeSeguimiento(soloTrueno) {
 
   if(soloTrueno && !tareas.length) { alert('No hay tareas de maquinaria de Trueno en el plan de este mes.'); return; }
 
-  // Construir slots igual que renderSeguimiento
+  // Construir slots igual que renderSeguimiento (las diarias van en Mantenimiento diario)
   const slots = [];
   tareas.forEach(t => {
-    const frecs = Object.keys(t.fechas || {});
-    if(t.frecuencia === 'DIARIO') {
-      slots.push({ t, slotKey: t.id+'_diario', fechaPlan:'Cada día' });
-    } else if(!frecs.length) {
-      slots.push({ t, slotKey: t.id+'_0', fechaPlan:'' });
-    } else {
-      frecs.forEach(wi => slots.push({ t, slotKey: t.id+'_'+wi, fechaPlan: t.fechas[wi]||'' }));
-    }
+    if(t.frecuencia === 'DIARIO') return;
+    prevHuecos(t, mk).forEach(h => slots.push({ t, slotKey: t.id+'_'+h.wi, fechaPlan: h.fecha }));
   });
 
-  // Las tareas marcadas "No disponible" (ausencia) se excluyen del % de cumplimiento
-  const slotsValidas = slots.filter(s => !(compData[s.slotKey] && compData[s.slotKey].noDisponible));
-  const total  = slotsValidas.length;
-  const hechos = slotsValidas.filter(s => compData[s.slotKey]).length;
+  // Todas las tareas cuentan en el total; las "No disponible" no están hechas
+  const total  = slots.length;
+  const hechos = slots.filter(s => prevHecha(compData[s.slotKey])).length;
+  const noDisp = slots.filter(s => compData[s.slotKey] && compData[s.slotKey].noDisponible).length;
   const pct    = total ? Math.round(hechos/total*100) : 0;
 
   // Progreso por mecánico
   const mecStats = {};
-  slotsValidas.forEach(s => {
+  slots.forEach(s => {
     const mn = s.t.mecanico || '—';
-    if(!mecStats[mn]) mecStats[mn] = {total:0, hechos:0};
+    if(!mecStats[mn]) mecStats[mn] = {total:0, hechos:0, nd:0};
     mecStats[mn].total++;
-    if(compData[s.slotKey]) mecStats[mn].hechos++;
+    if(prevHecha(compData[s.slotKey])) mecStats[mn].hechos++;
+    else if(compData[s.slotKey]) mecStats[mn].nd++;
   });
 
   const mecRows = Object.entries(mecStats).map(([mn, st]) => {
     const p = st.total ? Math.round(st.hechos/st.total*100) : 0;
-    return `<tr><td>${mn}</td><td style="text-align:center">${st.hechos}</td><td style="text-align:center">${st.total}</td><td style="text-align:center;font-weight:700;color:${p>=90?'#27ae60':p>=70?'#e67e22':'#c0392b'}">${p}%</td></tr>`;
+    return `<tr><td>${mn}</td><td style="text-align:center">${st.hechos}</td><td style="text-align:center;color:#9b59b6">${st.nd}${st.nd?' ('+Math.round(st.nd/st.total*100)+'%)':''}</td><td style="text-align:center">${st.total}</td><td style="text-align:center;font-weight:700;color:${p>=90?'#27ae60':p>=70?'#e67e22':'#c0392b'}">${p}%</td></tr>`;
   }).join('');
 
   const tareasRows = slots.map(({t, slotKey, fechaPlan}) => {
     const comp = compData[slotKey];
     const fechaReal = comp ? (comp.fechaReal || comp.fecha || '') : '';
     const tarde = !!(comp && (comp.retraso || (fechaReal && fechaPlan && fechaReal > fechaPlan)));
-    const estado = comp && comp.noDisponible ? 'NO DISPONIBLE' : comp ? (tarde ? 'CORRECTO RETRASADO' : 'CORRECTO EN FECHA') : 'PENDIENTE';
+    const estado = comp && comp.noDisponible ? prevEtiquetaND(comp) : comp ? (tarde ? 'CORRECTO RETRASADO' : 'CORRECTO EN FECHA') : 'PENDIENTE';
     const estadoColor = comp && comp.noDisponible ? '#9b59b6' : comp ? (tarde ? '#e67e22' : '#27ae60') : '#c0392b';
     return `<tr>
       <td>${t.maquina||''}</td>
@@ -4589,15 +4600,15 @@ function imprimirInformeSeguimiento(soloTrueno) {
 
 <div class="kpis">
   <div class="kpi"><div class="kpi-num" style="color:${pct>=90?'#27ae60':pct>=70?'#e67e22':'#c0392b'}">${pct}%</div><div class="kpi-lbl">Cumplimiento</div></div>
-  <div class="kpi"><div class="kpi-num" style="color:#27ae60">${hechos}</div><div class="kpi-lbl">Realizadas</div></div>
-  <div class="kpi"><div class="kpi-num" style="color:#c0392b">${total-hechos}</div><div class="kpi-lbl">Pendientes</div></div>
+  <div class="kpi"><div class="kpi-num" style="color:#27ae60">${hechos}</div><div class="kpi-lbl">Realizadas · ${pct}%</div></div>
+  <div class="kpi"><div class="kpi-num" style="color:#c0392b">${total-hechos-noDisp}</div><div class="kpi-lbl">Pendientes · ${total?Math.round((total-hechos-noDisp)/total*100):0}%</div></div>
   <div class="kpi"><div class="kpi-num">${total}</div><div class="kpi-lbl">Total tareas</div></div>
-  <div class="kpi"><div class="kpi-num" style="color:#9b59b6">${slots.length-total}</div><div class="kpi-lbl">No disponible</div></div>
+  <div class="kpi"><div class="kpi-num" style="color:#9b59b6">${noDisp}</div><div class="kpi-lbl">Ausencia · ${total?Math.round(noDisp/total*100):0}%</div></div>
 </div>
 
 <div class="sec">Cumplimiento por mecánico</div>
 <table>
-  <thead><tr><th>Mecánico</th><th style="text-align:center">Realizadas</th><th style="text-align:center">Total</th><th style="text-align:center">%</th></tr></thead>
+  <thead><tr><th>Mecánico</th><th style="text-align:center">Realizadas</th><th style="text-align:center">Ausencia</th><th style="text-align:center">Total</th><th style="text-align:center">%</th></tr></thead>
   <tbody>${mecRows}</tbody>
 </table>
 
@@ -4656,18 +4667,14 @@ function generarParteMecanico() {
   // Expandir slots para saber fechas planificadas y estado
   const slotsMap = {};
   misTareas.forEach(t => {
-    const frecs = Object.keys(t.fechas || {});
-    if(t.frecuencia === 'DIARIO') {
-      slotsMap[t.id] = [{fechaPlan:'Cada día', slotKey: t.id+'_diario'}];
-    } else if(!frecs.length) {
-      slotsMap[t.id] = [{fechaPlan:'', slotKey: t.id+'_0'}];
-    } else {
-      slotsMap[t.id] = frecs.map(wi => ({fechaPlan: t.fechas[wi]||'', slotKey: t.id+'_'+wi}));
-    }
+    slotsMap[t.id] = t.frecuencia === 'DIARIO'
+      ? [{fechaPlan:'Cada día', slotKey: t.id+'_diario'}]
+      : prevHuecos(t, mk).map(h => ({fechaPlan: h.fecha, slotKey: t.id+'_'+h.wi}));
   });
 
   const totalT = misTareas.reduce((s,t) => s + (slotsMap[t.id]?.length||1), 0);
-  const hechasT = misTareas.reduce((s,t) => s + (slotsMap[t.id]||[]).filter(sl => compData[sl.slotKey]).length, 0);
+  const hechasT = misTareas.reduce((s,t) => s + (slotsMap[t.id]||[]).filter(sl => prevHecha(compData[sl.slotKey])).length, 0);
+  const noDispT = misTareas.reduce((s,t) => s + (slotsMap[t.id]||[]).filter(sl => compData[sl.slotKey] && compData[sl.slotKey].noDisponible).length, 0);
 
   // Agrupar por máquina para el layout
   const grupos = {};
@@ -4688,7 +4695,7 @@ function generarParteMecanico() {
         const rawFP = sl.fechaPlan || (comp && comp.fechaPlan) || '';
         const fechaPlanFmt = rawFP && rawFP !== 'Cada día'
           ? rawFP.slice(8)+'/'+rawFP.slice(5,7) : (rawFP||'');
-        const isHecha = !!comp;
+        const isHecha = prevHecha(comp);
         filasHtml += `<tr style="${isHecha?'background:#f0faf4':''}">
           <td style="text-align:center;width:28px;padding:5px 3px">
             <div style="width:14px;height:14px;border:2px solid ${isHecha?'#27ae60':'#bbb'};border-radius:3px;
@@ -4705,7 +4712,7 @@ function generarParteMecanico() {
           <td style="text-align:center;width:68px;font-size:8.5px;color:#555;padding:4px 4px">${fechaPlanFmt}</td>
           <td style="width:95px;padding:3px 6px">
             <div style="border-bottom:1px solid #ccc;margin:2px 0;height:14px;font-size:8.5px;color:#27ae60">
-              ${comp&&comp.fechaReal?comp.fechaReal.slice(8)+'/'+comp.fechaReal.slice(5,7):''}
+              ${comp&&comp.noDisponible?'<span style="color:#9b59b6">'+prevEtiquetaND(comp)+'</span>':comp&&comp.fechaReal?comp.fechaReal.slice(8)+'/'+comp.fechaReal.slice(5,7):''}
             </div>
           </td>
         </tr>`;
@@ -4773,7 +4780,8 @@ function generarParteMecanico() {
 <div class="kpi-row">
   <div class="kpi"><div class="kpi-n" style="color:#1a5276">${totalT}</div><div class="kpi-l">Tareas asignadas</div></div>
   <div class="kpi"><div class="kpi-n" style="color:#27ae60">${hechasT}</div><div class="kpi-l">Realizadas</div></div>
-  <div class="kpi"><div class="kpi-n" style="color:#c0392b">${totalT-hechasT}</div><div class="kpi-l">Pendientes</div></div>
+  <div class="kpi"><div class="kpi-n" style="color:#c0392b">${totalT-hechasT-noDispT}</div><div class="kpi-l">Pendientes</div></div>
+  <div class="kpi"><div class="kpi-n" style="color:#9b59b6">${noDispT}</div><div class="kpi-l">Ausencia</div></div>
   <div class="kpi"><div class="kpi-n" style="color:${hechasT/totalT>=.9?'#27ae60':hechasT/totalT>=.7?'#e67e22':'#c0392b'}">${totalT?Math.round(hechasT/totalT*100):0}%</div><div class="kpi-l">Cumplimiento</div></div>
 </div>
 
@@ -4933,10 +4941,13 @@ async function cargarHistorial() {
       let total = 0;
       tareas.forEach(t => {
         if(t.frecuencia==='DIARIO') return;
-        const wis = Object.keys(t.fechas||{});
-        total += wis.length || 1;
+        total += prevHuecos(t, mk).length;
       });
-      const hechos = Object.keys(compData).length;
+      let hechos = 0;
+      tareas.forEach(t => {
+        if(t.frecuencia==='DIARIO') return;
+        prevHuecos(t, mk).forEach(h => { if(prevHecha(compData[t.id+'_'+h.wi])) hechos++; });
+      });
       const pct    = total ? Math.min(100, Math.round(hechos/total*100)) : (hechos?100:0);
       const color  = pct>=90?'#27ae60':pct>=70?'#e67e22':'#e74c3c';
       const [y,m]  = mk.split('-');
