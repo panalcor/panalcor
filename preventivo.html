@@ -3627,6 +3627,7 @@ async function rellenarMesVencido(hastaHoy) {
   tareasFiltradas.forEach(t => {
     // mecanico ya viene correcto en el plan publicado (reglas de asignación)
     const mecanico = t.mecanico || '—';
+    if(!t.mecanico || t.mecanico === '—') return; // sin mecánico asignado: queda sin hacer
     const slots = slotsDe(t);
     slots.forEach(([wi, fechaPlan]) => {
       const clave = `${t.id}_${wi}`;
@@ -4026,21 +4027,11 @@ async function calcularAutoAsig(){
   const mesVal = document.getElementById('autoMes').value;
   if(!mesVal){ alert('Selecciona un mes'); return; }
   const [anio, mes] = mesVal.split('-').map(Number);
-  const esDiciembre = mes === 12;
-  const esEnero     = mes === 1;
+
+
 
   const preview = document.getElementById('autoAsigPreview');
   preview.innerHTML = '<div style="color:rgba(255,255,255,0.35);text-align:center;padding:20px">⏳ Leyendo turnos de Firebase...</div>';
-
-  // Cargar pendiente de diciembre anterior si es enero
-  let pendienteDic = {}; // {maquina: mecanico} — máquinas diferidas desde diciembre
-  if(esEnero){
-    try {
-      const snap = await _DB.ref(`config/pendiente_enero/${anio}`).once('value');
-      const v = snap.val() || [];
-      pendienteDic = Array.isArray(v) ? Object.fromEntries(v) : v;
-    } catch(e){}
-  }
 
   // Cargar datos de turnos desde Firebase
   let dias = {}, mecanicos = {}, ausencias = {};
@@ -4091,8 +4082,8 @@ async function calcularAutoAsig(){
   const finMes = `${anio}-${String(mes).padStart(2,'0')}-${String(ultimoDia.getDate()).padStart(2,'0')}`;
   const mecActivos = mecIds.filter(k => !(mecanicos[k]?.ultimoDia && mecanicos[k].ultimoDia < finMes));
 
-  // Enero: excluir máquinas ya asignadas desde diciembre (vienen de pendiente)
-  const maquinasTodas = [...MAQUINAS].filter(m => !pendienteDic[m]);
+
+  const maquinasTodas = [...MAQUINAS];
 
   // Solo se reparten automáticamente las máquinas con carga definida en
   // config/carga_maquinas. Las de FRIO/CLIMA (sin carga) se quedan SIN
@@ -4137,34 +4128,10 @@ async function calcularAutoAsig(){
     cargaAcum[elegido] += (_cargaMaquinas[_cargaKey(maq)] || 3);
   });
 
-  // ── Diciembre: split 50/50 ────────────────────────────────────
-  window._pendienteEnero = {};
-  if(esDiciembre){
-    const asigDic = {};
-    mecRotados.forEach(k => {
-      const nombre = disponibles[k].nombre;
-      const maqsMec = Object.entries(asigNueva).filter(([,v])=>v===nombre).map(([m])=>m);
-      const mitad = Math.ceil(maqsMec.length / 2);
-      maqsMec.forEach((m, i) => {
-        if(i < mitad) asigDic[m] = nombre;
-        else          window._pendienteEnero[m] = nombre;
-      });
-    });
-    Object.keys(asigNueva).forEach(k => delete asigNueva[k]);
-    Object.assign(asigNueva, asigDic);
-  }
-
-  // ── Enero: fusionar pendientes de diciembre ───────────────────
-  if(esEnero && Object.keys(pendienteDic).length){
-    Object.assign(asigNueva, pendienteDic);
-  }
-
-  // Frío y clima, siempre a su mecánico fijo (todo el mes, también en diciembre)
-  Object.entries(ASIG_FRIO).forEach(([m, q]) => {
-    if(!MAQUINAS.includes(m)) return;
-    asigNueva[m] = q;
-    delete window._pendienteEnero[m];
-  });
+  // Frío y clima, siempre a su mecánico fijo.
+  // Cada mes se queda con todas sus máquinas: no se traspasa nada al mes siguiente
+  // (lo que no se pueda hacer queda sin hacer).
+  Object.entries(ASIG_FRIO).forEach(([m, q]) => { if(MAQUINAS.includes(m)) asigNueva[m] = q; });
 
   // Guardar propuesta para confirmar (incluye qué mecánico inicia la rotación y el mes)
   window._autoAsigPropuesta = asigNueva;
@@ -4180,46 +4147,32 @@ async function calcularAutoAsig(){
     🔄 Rotación nº ${rot+1} — inicia el bloque: <b>${disponibles[mecRotados[0]]?.nombre}</b>. El próximo mes rotará al siguiente mecánico.
   </div>`;
 
-  if(esDiciembre){
-    const nPend = Object.keys(window._pendienteEnero).length;
-    html += `<div style="font-size:0.78rem;color:#fdcb6e;background:rgba(253,203,110,0.1);border:1px solid rgba(253,203,110,0.3);border-radius:6px;padding:8px 12px;margin-bottom:12px">
-      ⚠️ <b>Modo Diciembre/Enero:</b> ${totalMaqFinal} máquinas en Diciembre · ${nPend} máquinas diferidas a Enero ${anio+1}
-    </div>`;
-  }
-  if(esEnero && Object.keys(pendienteDic).length){
-    const nPend = Object.keys(pendienteDic).length;
-    html += `<div style="font-size:0.78rem;color:#00b894;background:rgba(0,184,148,0.1);border:1px solid rgba(0,184,148,0.3);border-radius:6px;padding:8px 12px;margin-bottom:12px">
-      ✅ <b>Pendientes de Diciembre incluidos:</b> ${nPend} máquinas ya asignadas a sus mecánicos habituales.
-    </div>`;
-  }
-
   // Tabla de disponibilidad
-  const colExtra = esDiciembre ? '<th style="padding:7px 10px;text-align:center;color:rgba(255,255,255,0.5)">→ Enero</th>' : '';
+
   html += `<table style="width:100%;border-collapse:collapse;font-size:0.82rem;margin-bottom:16px">
     <thead><tr style="background:rgba(255,255,255,0.05)">
       <th style="padding:7px 10px;text-align:left;color:rgba(255,255,255,0.5)">Mecánico</th>
       <th style="padding:7px 10px;text-align:center;color:rgba(255,255,255,0.5)" title="Informativo — ya no afecta al reparto de máquinas">Días ausente</th>
-      <th style="padding:7px 10px;text-align:center;color:rgba(255,255,255,0.5)">${esDiciembre?'Dic':'Grupos'}</th>
+      <th style="padding:7px 10px;text-align:center;color:rgba(255,255,255,0.5)">Grupos</th>
       <th style="padding:7px 10px;text-align:center;color:rgba(255,255,255,0.5)" title="Suma de carga (1-5) de sus máquinas rotables">Carga total</th>
-      ${colExtra}
     </tr></thead><tbody>`;
   mecRotados.forEach(k => {
     const nombre = disponibles[k].nombre;
     const maqsDeK = Object.entries(asigNueva).filter(([,v])=>v===nombre).map(([m])=>m);
     const nDic  = maqsDeK.length;
     const cargaTotal = maqsDeK.reduce((s,m) => s + (_cargaMaquinas[_cargaKey(m)] || 0), 0);
-    const nEne  = esDiciembre ? Object.entries(window._pendienteEnero).filter(([,v])=>v===nombre).length : 0;
+
     const diasAusente = diasMes.length - disponibles[k].dias;
     html += `<tr style="border-bottom:1px solid rgba(255,255,255,0.06)">
       <td style="padding:7px 10px;font-weight:600;color:#e8c14e">${nombre}</td>
       <td style="padding:7px 10px;text-align:center${diasAusente>0?';color:#e74c3c':''}">${diasAusente || '—'}</td>
       <td style="padding:7px 10px;text-align:center;color:#2ecc71;font-weight:700">${nDic}</td>
       <td style="padding:7px 10px;text-align:center;color:#74b9ff;font-weight:700">${cargaTotal}</td>
-      ${esDiciembre ? `<td style="padding:7px 10px;text-align:center;color:#fdcb6e;font-weight:700">${nEne}</td>` : ''}
+
     </tr>`;
   });
   html += '</tbody></table>'
-    + '<div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin:-10px 0 14px">Reparto voraz por carga (LPT): cada máquina va al mecánico que en ese momento lleve menos carga acumulada (José y Gregorio con un 20% menos, reservado para cuando lleven Frío/Clima). El orden de desempate rota cada mes. Las máquinas de FRIO/CLIMA no entran en este reparto — quedan sin asignar hasta que se repartan aparte.</div>';
+    + '<div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin:-10px 0 14px">Reparto voraz por carga (LPT): cada máquina va al mecánico que en ese momento lleve menos carga acumulada (José y Gregorio con un 20% menos, porque además llevan Frío/Clima). El orden de desempate rota cada mes. Las máquinas de FRIO/CLIMA no entran en este reparto: van fijas a Gregorio y José.</div>';
 
   // Detalle de asignación por mecánico (en orden rotado)
   mecRotados.forEach(k => {
@@ -4241,26 +4194,12 @@ async function confirmarAutoAsig(){
   const asig = window._autoAsigPropuesta;
   if(!asig){ alert('Primero pulsa Calcular'); return; }
   const mk = window._autoAsigMk;
-  const [anio, mes] = mk.split('-').map(Number);
 
   ST.setAsig(asig, mk);
   ST.incRotOffset();
 
-  // Si es diciembre, guardar pendiente enero en Firebase
-  if(mes === 12 && window._pendienteEnero && Object.keys(window._pendienteEnero).length){
-    try {
-      // Como lista de [máquina, mecánico]: hay máquinas con punto (M. PEGATINAS) y Firebase no lo admite en claves
-      await _DB.ref(`config/pendiente_enero/${anio+1}`).set(Object.entries(window._pendienteEnero));
-      const nPend = Object.keys(window._pendienteEnero).length;
-      renderAsigGrid(); poblarPlanMecanicos(); renderPlan(); cerrarAutoAsignar();
-      alert(`✅ Asignación de Diciembre guardada.\n📦 ${nPend} máquinas guardadas como pendientes para Enero ${anio+1}.`);
-    } catch(e) {
-      alert('⚠️ Asignación guardada localmente pero error al guardar pendientes en Firebase: ' + e.message);
-    }
-  } else {
-    renderAsigGrid(); poblarPlanMecanicos(); renderPlan(); cerrarAutoAsignar();
-    alert(`✅ Asignación guardada. El próximo mes rotará al siguiente mecánico.`);
-  }
+  renderAsigGrid(); poblarPlanMecanicos(); renderPlan(); cerrarAutoAsignar();
+  alert(`✅ Asignación guardada. El próximo mes rotará al siguiente mecánico.`);
 }
 
 /* ════════════════════════════════════════════

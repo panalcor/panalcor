@@ -6,6 +6,11 @@ Formato: v1.MINOR.PATCH
 
 =====================================
 
+v1.8.1139 — 2026-12-31
+  - Auto-asignar: se quita el reparto a medias de diciembre con enero. Cada
+    mes asigna todas sus máquinas; no se traspasa carga al mes siguiente.
+  - Rellenar: las tareas sin mecánico asignado ya no se dan por hechas.
+
 v1.8.1129 — 2026-12-31
   - Preventivo: las máquinas de frío y clima quedan repartidas fijas entre
     GREGORIO y JOSE (antes salían sin mecánico). Aplicado también a los meses
