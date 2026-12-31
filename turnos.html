@@ -442,6 +442,32 @@ if('serviceWorker' in navigator){
   </div>
   <div id="sabList"><div class="empty">Sin sábados registrados</div></div>
 
+  <div class="sec-title" style="margin-top:26px">Domingos trabajados — solo control</div>
+  <div style="font-size:0.74rem;color:rgba(255,255,255,0.4);margin-bottom:10px;line-height:1.5">
+    Solo sirven para saber quién trabajó cada domingo. No suman días ni horas, ni cuentan en la cobertura, los partes o el preventivo.
+  </div>
+  <div class="sab-count-grid" id="domCountGrid"></div>
+  <div class="sab-form">
+    <div class="form-field" style="flex:0 0 170px">
+      <label>Domingo</label>
+      <input type="date" id="domFecha">
+    </div>
+    <div class="form-field" style="flex:1;min-width:260px">
+      <label>Mecánicos que trabajaron</label>
+      <div class="mec-checkboxes" id="domCbs"></div>
+    </div>
+    <div class="form-field" style="flex:0 0 auto">
+      <label>Turnos trabajados</label>
+      <div class="mec-checkboxes">
+        <label class="mec-cb"><input type="checkbox" id="domTnoche"> 🌙 Noche</label>
+        <label class="mec-cb"><input type="checkbox" id="domTmañana"> ☀️ Mañana</label>
+        <label class="mec-cb"><input type="checkbox" id="domTtarde"> 🌆 Tarde</label>
+      </div>
+    </div>
+    <button class="btn btn-add" onclick="addDomingo()" style="align-self:flex-end;white-space:nowrap">+ Añadir</button>
+  </div>
+  <div id="domList"></div>
+
   <div class="sec-title" style="margin-top:26px">Festivos y Domingos trabajados — resumen</div>
   <div class="sab-count-grid" id="festCountGrid"></div>
   <div class="sec-title">Registrar festivo / domingo trabajado</div>
@@ -466,7 +492,7 @@ if('serviceWorker' in navigator){
   </div>
   <div style="font-size:0.74rem;color:rgba(255,255,255,0.32);margin-bottom:10px;line-height:1.5">
     Los turnos trabajados (sábados y festivos) sirven para decidir cuándo se hacen la arrancada y el cierre semanales: el cierre es el último turno trabajado de la semana (sábado si se trabaja; si no, el viernes). Un festivo sin nadie trabajando se considera cerrado.<br>
-    Domingos y festivos tienen el mismo tratamiento: si el día cae en sábado queda excluido del conteo de sábados extra.
+    Para llevar solo el control de un domingo usa el apartado de arriba: lo que anotes aquí sí computa. Domingos y festivos tienen el mismo tratamiento: si el día cae en sábado queda excluido del conteo de sábados extra.
     Alberto genera días libres por cada uno (configurable en ✏️ Ajustar). El resto cobra el día trabajado.
   </div>
   <div id="festList"><div class="empty">Sin festivos/domingos registrados</div></div>
@@ -730,6 +756,7 @@ let S = {
   dias: {},
   sabados: {},
   festivos: {},
+  domingos: {},
   ausencias: {},
   horasNocheDom: { '1':0,'2':0,'3':0,'4':0,'5':0 },
   config: {
@@ -811,6 +838,7 @@ function initApp(){
     if(d.dias)          S.dias          = d.dias;
     if(d.sabados)       S.sabados       = d.sabados;
     if(d.festivos)      S.festivos      = d.festivos;
+    S.domingos = d.domingos || {};
     if(d.ausencias)     S.ausencias     = d.ausencias;
     if(d.horasNocheDom) S.horasNocheDom = d.horasNocheDom;
     if(d.config)        S.config        = { ...S.config, ...d.config };
@@ -1617,7 +1645,7 @@ function turnosChipsHtml(nodo, fecha, data){
   return `<div class="turno-chips">${chips}${hint}</div>`;
 }
 function toggleTurnoDia(nodo, fecha, turno){
-  const src = nodo==='sabados' ? S.sabados : S.festivos;
+  const src = nodo==='sabados' ? S.sabados : nodo==='domingos' ? S.domingos : S.festivos;
   const e = src[fecha]; if(!e) return;
   let act = Array.isArray(e.turnos) ? e.turnos.slice() : [];
   act = act.includes(turno) ? act.filter(x=>x!==turno) : [...act, turno];
@@ -1753,9 +1781,73 @@ function deleteFestivo(fecha){
   renderCalendar();
   showToast('Festivo eliminado');
 }
+// ── Domingos: solo control. Van en turnos/domingos y no computan en nada ──
+function esDomingo(f){ return new Date(f+'T12:00:00').getDay()===0; }
+function domingoTras(fecha){ const d = new Date(fecha+'T12:00:00'); d.setDate(d.getDate() + ((7-d.getDay())%7)); return toDS(d); }
+function initDomForm(){
+  const wrap = document.getElementById('domCbs');
+  wrap.innerHTML = getAllMecIds().map(k=>{
+    const nom = S.mecanicos[k]?.nombre||'Mec '+k;
+    return `<label class="mec-cb" ${+k>5?'style="opacity:0.7;border-style:dashed"':''}><input type="checkbox" id="domCb${k}" value="${k}"> ${nom}</label>`;
+  }).join('');
+  // el domingo que sigue al sábado que se está anotando
+  const sab = document.getElementById('sabFecha');
+  const poner = () => { if(sab.value) document.getElementById('domFecha').value = domingoTras(sab.value); };
+  sab.onchange = poner; poner();
+}
+function addDomingo(){
+  const fecha = document.getElementById('domFecha').value;
+  if(!fecha){ showToast('Selecciona una fecha'); return; }
+  if(!esDomingo(fecha)){ showToast('⚠️ Esa fecha no es domingo'); return; }
+  const mecs = [];
+  getAllMecIds().forEach(k=>{ if(document.getElementById('domCb'+k)?.checked) mecs.push(+k); });
+  if(!mecs.length){ showToast('Selecciona al menos un mecánico'); return; }
+  if(mecs.some(m=>yaNoEsta(String(m), fecha))){ showToast('⚠️ Has marcado a alguien que ya no trabaja ese día'); return; }
+  const entrada = { ...(S.domingos[fecha]||{}), mecanicos:[...new Set([...(S.domingos[fecha]?.mecanicos||[]),...mecs])] };
+  const tur = _leerTurnosForm('dom');
+  if(tur.length) entrada.turnos = tur;
+  S.domingos[fecha] = entrada;
+  fbSet('domingos/'+fecha, entrada);
+  _limpiarTurnosForm('dom');
+  renderSabados();
+  showToast('Domingo registrado');
+}
+function deleteDomingo(fecha){
+  if(!confirm('¿Eliminar el domingo '+fecha+'?')) return;
+  delete S.domingos[fecha];
+  fbSet('domingos/'+fecha, null);
+  renderSabados();
+  showToast('Eliminado');
+}
+function renderDomingos(){
+  initDomForm();
+  // Incluye los domingos ya anotados como festivo (esos sí computan), para verlos todos juntos
+  const filas = Object.entries(S.domingos).map(([f,d])=>({f, d, fest:false}))
+    .concat(Object.entries(S.festivos).filter(([f,d])=>esDomingo(f) && (d.mecanicos||[]).length).map(([f,d])=>({f, d, fest:true})))
+    .sort((a,b)=>b.f.localeCompare(a.f));
+  document.getElementById('domCountGrid').innerHTML = getAllMecIds().map(k=>{
+    const n = new Set(filas.filter(x=>(x.d.mecanicos||[]).map(String).includes(k)).map(x=>x.f)).size;
+    const nom = S.mecanicos[k]?.nombre||'Mec '+k;
+    return `<div class="sab-count-card${+k>5?' sab-count-extra':''}">
+      <div class="sab-count-name" title="${nom}">${nom}</div>
+      <div class="sab-count-val">${n}</div>
+      <div class="sab-count-lbl">domingos</div>
+    </div>`;
+  }).join('');
+  document.getElementById('domList').innerHTML = !filas.length ? '<div class="empty">Sin domingos registrados</div>' : filas.map(({f,d,fest})=>{
+    const dt = new Date(f+'T12:00:00');
+    const tags = (d.mecanicos||[]).map(m=>`<span class="sab-mec-tag">${S.mecanicos[String(m)]?.nombre||'Mec '+m}</span>`).join('');
+    return `<div class="sab-item">
+      <div class="sab-date">☀️ ${dt.getDate()} ${MONTHS_SH[dt.getMonth()]} ${dt.getFullYear()}${fest?'<span class="fest-badge">anotado como festivo</span>':''}</div>
+      <div class="sab-mecs">${tags}</div>
+      ${fest ? '' : turnosChipsHtml('domingos', f, d) + `<button class="sab-del" onclick="deleteDomingo('${f}')">✕</button>`}
+    </div>`;
+  }).join('');
+}
 function renderSabados(){
   initSabForm();
   initFestForm();
+  renderDomingos();
 
   // ── Sábados count grid (excluye sábados festivos) ──
   const countGrid = document.getElementById('sabCountGrid');

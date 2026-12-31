@@ -5146,9 +5146,9 @@ function verUltimoDia(){
    ultimoDia = null → solo deshacer. No escribe nada: devuelve {cambios, n, ids}. */
 function calcularBajaTurnos(T, nombre, ultimoDia){
   var copia = function(o){ return JSON.parse(JSON.stringify(o)); };
-  var mecs = T.mecanicos || {}, dias = copia(T.dias||{}), aus = copia(T.ausencias||{}), sab = copia(T.sabados||{}), fest = copia(T.festivos||{});
+  var mecs = T.mecanicos || {}, dias = copia(T.dias||{}), aus = copia(T.ausencias||{}), sab = copia(T.sabados||{}), fest = copia(T.festivos||{}), dom = copia(T.domingos||{});
   var ids = Object.keys(mecs).filter(function(k){ return mecs[k] && _normNom(mecs[k].nombre)===_normNom(nombre); });
-  var tocado = {}, cambios = {}, n = {dias:0, ausencias:0, sabados:0, festivos:0};
+  var tocado = {}, cambios = {}, n = {dias:0, ausencias:0, sabados:0, festivos:0, domingos:0};
   ids.forEach(function(k){
     var previa = (T.bajas||{})[k], q = previa && previa.quitado || {};
     // 1) deshacer la baja anterior
@@ -5157,7 +5157,7 @@ function calcularBajaTurnos(T, nombre, ultimoDia){
       if(!dias[ds][k]){ dias[ds][k] = q.dias[ds]; tocado['dias/'+ds+'/'+k] = 1; }
     });
     Object.keys(q.ausencias||{}).forEach(function(id){ aus[id] = q.ausencias[id]; tocado['ausencias/'+id] = 1; });
-    [['sabados', sab, q.sabados], ['festivos', fest, q.festivos]].forEach(function(g){
+    [['sabados', sab, q.sabados], ['festivos', fest, q.festivos], ['domingos', dom, q.domingos]].forEach(function(g){
       Object.keys(g[2]||{}).forEach(function(ds){
         var e = g[1][ds];
         if(!e){ g[1][ds] = g[2][ds]; }
@@ -5175,7 +5175,7 @@ function calcularBajaTurnos(T, nombre, ultimoDia){
       return;
     }
     // 2) quitar todo lo posterior al último día
-    var quitado = {dias:{}, ausencias:{}, sabados:{}, festivos:{}};
+    var quitado = {dias:{}, ausencias:{}, sabados:{}, festivos:{}, domingos:{}};
     Object.keys(dias).forEach(function(ds){
       if(ds > ultimoDia && dias[ds] && dias[ds][k]){ quitado.dias[ds] = dias[ds][k]; delete dias[ds][k]; tocado['dias/'+ds+'/'+k] = 1; n.dias++; }
     });
@@ -5185,7 +5185,7 @@ function calcularBajaTurnos(T, nombre, ultimoDia){
       if(a.desde > ultimoDia) delete aus[id]; else a.hasta = ultimoDia;
       tocado['ausencias/'+id] = 1; n.ausencias++;
     });
-    [['sabados', sab], ['festivos', fest]].forEach(function(g){
+    [['sabados', sab], ['festivos', fest], ['domingos', dom]].forEach(function(g){
       Object.keys(g[1]).forEach(function(ds){
         var e = g[1][ds], l = e && e.mecanicos || [];
         if(ds <= ultimoDia || l.map(String).indexOf(k) === -1) return;
@@ -5204,7 +5204,7 @@ function calcularBajaTurnos(T, nombre, ultimoDia){
   Object.keys(tocado).forEach(function(ruta){
     var p = ruta.split('/'), v;
     if(p[0]==='dias') v = dias[p[1]] && dias[p[1]][p[2]];
-    else v = ({ausencias:aus, sabados:sab, festivos:fest})[p[0]][p[1]];
+    else v = ({ausencias:aus, sabados:sab, festivos:fest, domingos:dom})[p[0]][p[1]];
     cambios[ruta] = v || null;
   });
   return {cambios:cambios, n:n, ids:ids};
@@ -5225,7 +5225,7 @@ async function aplicarBajaTurnos(nombre, ultimoDia){
       maqs = Object.keys(lista).length;
       var msg = nombre+' trabaja por última vez el '+_fechaCorta(ultimoDia)+'.\n\n';
       msg += r.ids.length
-        ? 'En Turnos se quitará todo lo posterior a ese día:\n• '+r.n.dias+' días de calendario\n• '+r.n.ausencias+' ausencias (o recortadas)\n• '+r.n.sabados+' sábados\n• '+r.n.festivos+' festivos\n\nSe guarda copia: si vuelves a ponerlo ACTIVO, se recupera.'
+        ? 'En Turnos se quitará todo lo posterior a ese día:\n• '+r.n.dias+' días de calendario\n• '+r.n.ausencias+' ausencias (o recortadas)\n• '+r.n.sabados+' sábados\n• '+r.n.festivos+' festivos\n• '+r.n.domingos+' domingos\n\nSe guarda copia: si vuelves a ponerlo ACTIVO, se recupera.'
         : 'No aparece en Turnos, así que allí no hay nada que cambiar.';
       if(maqs) msg += '\n\n⚠️ Tiene '+maqs+' máquinas asignadas en el preventivo publicado desde ese mes: reasígnalas en Plan Preventivo.';
       if(!confirm(msg)) return false;

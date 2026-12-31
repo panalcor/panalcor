@@ -6,6 +6,11 @@ Formato: v1.MINOR.PATCH
 
 =====================================
 
+v1.8.1149 — 2026-12-31
+  - turnos.html → Sábados: apartado "Domingos trabajados — solo control"
+    (quién trabajó y en qué turnos). No computa en bolsas, cobertura, partes
+    ni preventivo.
+
 v1.8.1139 — 2026-12-31
   - Auto-asignar: se quita el reparto a medias de diciembre con enero. Cada
     mes asigna todas sus máquinas; no se traspasa carga al mes siguiente.
