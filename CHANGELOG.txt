@@ -6,6 +6,13 @@ Formato: v1.MINOR.PATCH
 
 =====================================
 
+v1.8.1169 — 2026-12-31
+  - turnos.html: nueva pestaña "Saldos del año" para anotar, por mecánico,
+    vacaciones, asuntos propios y días pendientes, con botón para traer lo
+    del año anterior.
+  - Bolsas de días: ahora cuentan año por año (antes sumaban todos los años)
+    y restan los días libres anotados en el calendario.
+
 v1.8.1159 — 2026-12-31
   - turnos.html: se quita la pestaña "Horas noche dom." (no se usaba) y sus
     contadores, que estaban todos a cero.

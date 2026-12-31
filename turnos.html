@@ -182,6 +182,16 @@ body{background:var(--navy-deep);color:var(--white);font-family:'Barlow',sans-se
 .field label{display:block;font-size:0.72rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
 .field input,.field select{width:100%;background:var(--navy-deep);color:var(--white);border:1px solid rgba(255,255,255,0.18);border-radius:7px;padding:10px 13px;font-family:'Barlow',sans-serif;font-size:0.95rem}
 .field input:focus,.field select:focus{outline:none;border-color:var(--gold)}
+.ano-bar{margin-bottom:14px;font-size:0.8rem;color:rgba(255,255,255,0.5)}
+.ano-bar select{margin-left:8px;background:var(--navy-mid);color:var(--white);border:1px solid rgba(255,255,255,0.2);border-radius:7px;padding:6px 12px;font-family:'Barlow',sans-serif;font-size:0.95rem}
+.saldo-info{font-size:0.8rem;color:rgba(255,255,255,0.45);line-height:1.6;margin-bottom:14px}
+.saldo-tabla{width:100%;border-collapse:collapse;font-size:0.86rem}
+.saldo-tabla th{text-align:center;padding:8px 6px;font-size:0.66rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--gold);border-bottom:1px solid rgba(255,255,255,0.14)}
+.saldo-tabla th:first-child,.saldo-tabla td:first-child{text-align:left}
+.saldo-tabla td{text-align:center;padding:8px 6px;border-bottom:1px solid rgba(255,255,255,0.06)}
+.saldo-tabla input{width:78px;text-align:center;background:var(--navy-deep);color:var(--white);border:1px solid rgba(255,255,255,0.18);border-radius:7px;padding:8px 4px;font-family:'Barlow',sans-serif;font-size:0.95rem}
+.saldo-tabla input:focus{outline:none;border-color:var(--gold)}
+.saldo-ant{font-size:0.66rem;color:rgba(255,255,255,0.3);margin-top:2px}
 .field-hint{font-size:0.7rem;color:rgba(255,255,255,0.28);margin-top:4px}
 
 /* ── BUTTONS ── */
@@ -293,6 +303,7 @@ if('serviceWorker' in navigator){
 <div class="tabs">
   <div class="tab active" onclick="showTab('calendario')">📅 Calendario</div>
   <div class="tab" onclick="showTab('bolsas')">📊 Bolsas de días</div>
+  <div class="tab" onclick="showTab('saldos')">📝 Saldos del año</div>
   <div class="tab" onclick="showTab('ausencias')">🏖️ Ausencias</div>
   <div class="tab" onclick="showTab('sabados')">📋 Sábados</div>
   <div class="tab" onclick="showTab('config')">⚙️ Configuración</div>
@@ -347,8 +358,24 @@ if('serviceWorker' in navigator){
 
 <!-- ══ BOLSAS ══ -->
 <div class="panel" id="panel-bolsas">
+  <div class="ano-bar">Año <select id="bolsaAno" onchange="renderBolsas()"></select></div>
   <div class="sec-title">Bolsas de días por mecánico</div>
   <div class="bolsas-grid" id="bolsasGrid"></div>
+</div>
+
+<!-- ══ SALDOS DEL AÑO ══ -->
+<div class="panel" id="panel-saldos">
+  <div class="sec-title">Días con los que empieza cada uno el año</div>
+  <div class="ano-bar">Año <select id="saldoAno" onchange="saldosSinGuardar=false;renderSaldos()"></select></div>
+  <p class="saldo-info">
+    <b>Vacaciones</b> y <b>asuntos</b>: los días que tiene cada uno ese año. <b>Pendientes</b>: lo que arrastra de años anteriores (en negativo si debe días).<br>
+    Durante el año la app suma los sábados y festivos trabajados y resta los días libres, vacaciones y asuntos que anotes en el calendario o en ausencias.
+  </p>
+  <div style="overflow-x:auto"><table class="saldo-tabla" id="saldoTabla"></table></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+    <button class="btn btn-secondary" id="btnTraer" onclick="traerPendiente()"></button>
+    <button class="btn btn-primary" onclick="saveSaldos()">Guardar saldos</button>
+  </div>
 </div>
 
 <!-- ══ AUSENCIAS ══ -->
@@ -649,25 +676,8 @@ if('serviceWorker' in navigator){
 <div class="modal-bg" id="bolsaModal" style="display:none" onclick="bgClose(event,'bolsaModal')">
   <div class="modal-box">
     <div class="modal-title" id="bolsaModalTitle">Bolsa de días</div>
-    <div class="modal-sub">Ajuste manual de valores</div>
+    <div class="modal-sub">Reglas de sábados y festivos (los saldos van en «Saldos del año»)</div>
     <div class="bolsa-edit-grid">
-      <div class="modal-field" style="grid-column:1/-1;background:rgba(46,204,113,0.07);border:1px solid rgba(46,204,113,0.2);border-radius:8px;padding:12px">
-        <label style="color:var(--green)">📌 Días pendientes (arrastre / acumulados)</label>
-        <input type="number" id="bEditPend" min="0" max="999">
-        <div style="font-size:0.68rem;color:rgba(255,255,255,0.28);margin-top:3px">Días del año anterior u otras acumulaciones pendientes de disfrutar</div>
-      </div>
-      <div class="modal-field">
-        <label>Vacaciones usadas</label>
-        <input type="number" id="bEditVac" min="0" max="40">
-      </div>
-      <div class="modal-field">
-        <label>Asuntos usados</label>
-        <input type="number" id="bEditAsu" min="0" max="10">
-      </div>
-      <div class="modal-field">
-        <label>Libres sáb. disfrutados</label>
-        <input type="number" id="bEditSabLib" min="0">
-      </div>
       <div class="modal-field">
         <label>Umbral sáb. (no generan día)</label>
         <input type="number" id="bEditSabUmbral" min="0" max="50">
@@ -682,11 +692,6 @@ if('serviceWorker' in navigator){
         <label>Días libres por festivo/domingo</label>
         <input type="number" id="bEditFestDias" min="0" max="10" step="0.5">
         <div style="font-size:0.68rem;color:rgba(255,255,255,0.28);margin-top:3px">0 = cobra el día · 3 = 3 días libres (ej. Alberto)</div>
-      </div>
-      <div class="modal-field">
-        <label>Libres fest./dom. disfrutados</label>
-        <input type="number" id="bEditFestDisf" min="0">
-        <div style="font-size:0.68rem;color:rgba(255,255,255,0.28);margin-top:3px">Días ya disfrutados de festivos/dom.</div>
       </div>
     </div>
     <div class="modal-info">Los sábados y festivos se calculan automáticamente.</div>
@@ -725,7 +730,7 @@ const DEFAULT_MEC = (i) => ({ nombre: NOMBRES_DEFAULT[i], perfil: PERFILES[i] })
 
 let S = {
   mecanicos: { '1':DEFAULT_MEC(1),'2':DEFAULT_MEC(2),'3':DEFAULT_MEC(3),'4':DEFAULT_MEC(4),'5':DEFAULT_MEC(5) },
-  bolsas: {},
+  saldos: {},
   dias: {},
   sabados: {},
   festivos: {},
@@ -739,10 +744,6 @@ let S = {
     asuTotal: 4
   }
 };
-function ensureBolsa(k){
-  if(!S.bolsas[k]) S.bolsas[k] = { vacacionesUsadas:0, asuntosUsados:0, sabadosExtra:0, diasLibreSabado:0, diasPendientes:0 };
-}
-[1,2,3,4,5].forEach(i => ensureBolsa(String(i)));
 
 // All mechanic IDs sorted numerically (rotation 1-5 + any extras 6+)
 function getAllMecIds(){ return Object.keys(S.mecanicos).sort((a,b)=>+a-+b); }
@@ -777,14 +778,13 @@ function syncGlobalMecanicos(globalNames){
     if(rotNorms.includes(norm))  return;   // ya es mecánico de rotación
     if(extraNorms.includes(norm)) return;  // ya está como extra
     S.mecanicos[String(nextId)] = { nombre: name, perfil: 'extra' };
-    ensureBolsa(String(nextId));
     nextId++;
     changed = true;
   });
 
   if(changed){
     fbSet('mecanicos', S.mecanicos);
-    fbSet('bolsas', S.bolsas);
+
     refreshAll();
     showToast('Lista de mecánicos actualizada');
   }
@@ -806,22 +806,19 @@ function initApp(){
   REF.on('value', snap => {
     const d = snap.val() || {};
     if(d.mecanicos)     S.mecanicos     = d.mecanicos;
-    if(d.bolsas)        S.bolsas        = d.bolsas;
     if(d.dias)          S.dias          = d.dias;
     if(d.sabados)       S.sabados       = d.sabados;
     if(d.festivos)      S.festivos      = d.festivos;
     S.domingos = d.domingos || {};
+    S.saldos = d.saldos || {};
     if(d.ausencias)     S.ausencias     = d.ausencias;
     if(d.config)        S.config        = { ...S.config, ...d.config };
     [1,2,3,4,5].forEach(i => {
       const k = String(i);
-      ensureBolsa(k);
       if(!S.mecanicos[k]) S.mecanicos[k] = DEFAULT_MEC(i);
     });
-    getAllMecIds().forEach(k => ensureBolsa(k));
     // Re-aplicar ausencias a S.dias para garantizar consistencia tras recarga de página
     _syncAusenciasToDias();
-    getAllMecIds().forEach(k => recalcBolsaFromDias(k)); // solo memoria, sin fbSet para no bucle infinito
     refreshAll();
   });
   // Auto-sync global mechanics list on first load
@@ -836,12 +833,13 @@ function fbSet(path, value){ DB.ref('turnos/'+path).set(value); }
 //  TABS
 // ════════════════════════════════════════════
 function showTab(name){
-  const names = ['calendario','bolsas','ausencias','sabados','config'];
+  const names = ['calendario','bolsas','saldos','ausencias','sabados','config'];
   document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', names[i]===name));
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.getElementById('panel-'+name).classList.add('active');
   // Render the panel content on every tab switch
   if(name==='bolsas')    renderBolsas();
+  if(name==='saldos')    renderSaldos();
   if(name==='ausencias') renderAusencias();
   if(name==='sabados')   renderSabados();
   if(name==='config')    renderConfig();
@@ -863,6 +861,7 @@ function refreshAll(){
   updateHeaders();
   const activeId = document.querySelector('.panel.active')?.id;
   if(activeId==='panel-bolsas')    renderBolsas();
+  if(activeId==='panel-saldos' && !saldosSinGuardar) renderSaldos();
   if(activeId==='panel-ausencias') renderAusencias();
   if(activeId==='panel-sabados')   renderSabados();
   if(activeId==='panel-config')    { renderConfig(); renderFestivosOficial(); }
@@ -1379,168 +1378,147 @@ function saveCellEdit(){
   }
 
   fbSet('dias', S.dias);
-  recalcAllBolsas();
   closeModal('cellModal');
   renderCalendar();
   showToast('Guardado');
 }
 
-function recalcBolsaFromDias(mecId){
-  const k = String(mecId);
-  let vac=0, asu=0;
-  Object.entries(S.dias).forEach(([ds, dayObj]) => {
-    const m = dayObj[k];
-    if(!m) return;
-    // Solo laborables (L-V) y no festivos cuentan contra bolsa
-    const dow = new Date(ds + 'T12:00:00').getDay();
-    if(dow === 0 || dow === 6) return;
-    if(S.festivos[ds]) return;
-    if(m.estado==='vacaciones') vac++;
-    if(m.estado==='asunto')     asu++;
+// ════════════════════════════════════════════
+//  SALDOS POR AÑO — se calculan al vuelo a partir del calendario, sábados y festivos
+// ════════════════════════════════════════════
+let saldosSinGuardar = false;
+function balance(k, y){
+  const m = S.mecanicos[k] || {};
+  const g = S.saldos?.[y]?.[k] || {};
+  const val = (x, def) => (x === undefined || x === null || x === '') ? def : +x;
+  const vacAno = val(g.vac, S.config.vacTotal||22), vacPend = val(g.vacPend, 0);
+  const asuAno = val(g.asu, S.config.asuTotal||4),  arrastre = val(g.libres, 0);
+  // Días anotados en el calendario: solo laborables que no sean festivo
+  let vacUs=0, asuUs=0, libDisf=0;
+  Object.entries(S.dias).forEach(([ds, dia]) => {
+    const estado = ds.startsWith(y+'-') && dia[k]?.estado;
+    if(!estado) return;
+    const dow = new Date(ds+'T12:00:00').getDay();
+    if(dow===0 || dow===6 || S.festivos[ds]) return;
+    if(estado==='vacaciones') vacUs++;
+    if(estado==='asunto')     asuUs++;
+    if(estado==='libre')      libDisf++;
   });
-  ensureBolsa(k);
-  S.bolsas[k].vacacionesUsadas = vac;
-  S.bolsas[k].asuntosUsados    = asu;
+  const deEsteAno = obj => Object.entries(obj).filter(([f,x]) => f.startsWith(y+'-') && (x.mecanicos||[]).map(String).includes(k));
+  const sab  = deEsteAno(S.sabados).filter(([f]) => !S.festivos[f]).length;  // sábado festivo no computa como sábado
+  const fest = deEsteAno(S.festivos).length;
+  const umbral = m.sabUmbral ?? 10, mult = m.sabMult ?? 1, festDias = m.festivosDias ?? 0;
+  const sabGen = Math.max(0, sab - umbral) * mult, festGen = fest * festDias;
+  return { vacAno, vacPend, vacTot:vacAno+vacPend, vacUs, vacRe:vacAno+vacPend-vacUs,
+           asuAno, asuUs, asuRe:asuAno-asuUs, arrastre, sab, sabGen, fest, festDias, festGen,
+           libDisf, libDisp:arrastre+sabGen+festGen-libDisf, umbral, mult };
 }
-
-// Recalcula bolsas de TODOS los mecánicos y guarda en Firebase
-function recalcAllBolsas(){
-  recalcSabadosExtra(); // actualiza conteo de sáb. (excluye festivos)
-  getAllMecIds().forEach(k => recalcBolsaFromDias(k));
-  fbSet('bolsas', S.bolsas);
+function initAnos(id, porDefecto){
+  const sel = document.getElementById(id);
+  if(!sel.options.length){
+    for(let y=2026; y<=new Date().getFullYear()+1; y++) sel.add(new Option(y, y));
+    sel.value = porDefecto;
+  }
+  return +sel.value;
 }
-
-// ════════════════════════════════════════════
-//  BOLSAS
-// ════════════════════════════════════════════
+function mecsDelAno(y){ return getAllMecIds().filter(k => S.mecanicos[k] && S.mecanicos[k].nombre!=='EMPRESA EXTERNA' && !yaNoEsta(k, y+'-01-01')); }
+function renderSaldos(){
+  const hoy = new Date();
+  const y = initAnos('saldoAno', hoy.getMonth()===11 ? hoy.getFullYear()+1 : hoy.getFullYear());
+  const hayAnterior = y > 2026;
+  const campos = [['vac', S.config.vacTotal||22], ['vacPend', 0], ['asu', S.config.asuTotal||4], ['libres', 0]];
+  document.getElementById('saldoTabla').innerHTML = `<tr><th>Mecánico</th><th>Vacaciones ${y}</th><th>Vacaciones pendientes</th><th>Asuntos propios ${y}</th><th>Días libres pendientes<br>(sábados / festivos)</th></tr>`
+    + mecsDelAno(y).map(k => {
+      const g = S.saldos?.[y]?.[k] || {};
+      const ant = hayAnterior ? balance(k, y-1) : null;
+      const celda = ([f, def]) => {
+        const hint = !ant ? '' : f==='vacPend' ? `${y-1}: quedan ${ant.vacRe}` : f==='libres' ? `${y-1}: quedan ${ant.libDisp}` : '';
+        return `<td><input type="number" step="0.5" data-k="${k}" data-f="${f}" value="${g[f] ?? def}" oninput="saldosSinGuardar=true">${hint?`<div class="saldo-ant">${hint}</div>`:''}</td>`;
+      };
+      return `<tr><td><b>${S.mecanicos[k].nombre}</b></td>${campos.map(celda).join('')}</tr>`;
+    }).join('');
+  const btn = document.getElementById('btnTraer');
+  btn.style.display = hayAnterior ? '' : 'none';
+  btn.textContent = `⬇️ Traer lo pendiente de ${y-1}`;
+}
+function traerPendiente(){
+  const y = +document.getElementById('saldoAno').value;
+  document.querySelectorAll('#saldoTabla input').forEach(inp => {
+    const b = balance(inp.dataset.k, y-1);
+    if(inp.dataset.f==='vacPend') inp.value = b.vacRe;
+    if(inp.dataset.f==='libres')  inp.value = b.libDisp;
+  });
+  saldosSinGuardar = true;
+  showToast('Revisa las cifras y pulsa Guardar');
+}
+function saveSaldos(){
+  const y = +document.getElementById('saldoAno').value;
+  const datos = {};
+  document.querySelectorAll('#saldoTabla input').forEach(inp => {
+    (datos[inp.dataset.k] = datos[inp.dataset.k] || {})[inp.dataset.f] = +inp.value || 0;
+  });
+  if(!S.saldos) S.saldos = {};
+  S.saldos[y] = datos;
+  fbSet('saldos/'+y, datos);
+  saldosSinGuardar = false;
+  showToast('Saldos '+y+' guardados');
+}
 function renderBolsas(){
-  const grid   = document.getElementById('bolsasGrid');
-  const vacTot = S.config.vacTotal || 22;
-  const asuTot = S.config.asuTotal || 4;
-  grid.innerHTML = '';
-
-  // Contar sábados en tiempo real (excluye sábados festivos)
-  const sabCounts = {};
-  getAllMecIds().forEach(k => { sabCounts[k] = 0; });
-  Object.entries(S.sabados).forEach(([fecha, s]) => {
-    if(S.festivos[fecha]) return;
-    (s.mecanicos||[]).forEach(m => { const k=String(m); if(sabCounts[k]!==undefined) sabCounts[k]++; });
-  });
-
-  // Contar festivos en tiempo real
-  const festCounts = {};
-  getAllMecIds().forEach(k => { festCounts[k] = 0; });
-  Object.values(S.festivos).forEach(s =>
-    (s.mecanicos||[]).forEach(m => { const k=String(m); if(festCounts[k]!==undefined) festCounts[k]++; })
-  );
-
-  getAllMecIds().forEach(k => {
-    const mec      = S.mecanicos[k];
-    const b        = S.bolsas[k] || {};
-    const isExtra  = +k > 5;
-    const vUs      = b.vacacionesUsadas || 0;
-    const aUs      = b.asuntosUsados    || 0;
-    const sEx      = sabCounts[k];                      // conteo en tiempo real
-    const sLi      = b.diasLibreSabado  || 0;
-    const dPend    = b.diasPendientes   || 0;
-    const vRe      = Math.max(0, vacTot - vUs);
-    const aRe      = Math.max(0, asuTot - aUs);
-    // Parámetros por mecánico (editables desde el modal)
-    const sabUmbral = mec?.sabUmbral ?? 10;   // sábados que no generan días
-    const sabMult   = mec?.sabMult   ?? 1;    // días libres por sábado a partir del umbral
-    const sabGen    = Math.max(0, sEx - sabUmbral) * sabMult;
-    const sabDisp   = Math.max(0, sabGen - sLi);
-    // Festivos
-    const festEx    = festCounts[k] || 0;
-    const festivosDias = mec?.festivosDias ?? 0; // 0 = cobran monetariamente; >0 = días libres (ej. Alberto=3)
-    const festGen   = festEx * festivosDias;
-    const festDisf  = b.festivosDisfrutados || 0;
-    const festDisp  = Math.max(0, festGen - festDisf);
-    const vPct     = Math.min(100, vacTot > 0 ? vUs/vacTot*100 : 0);
-    const aPct     = Math.min(100, asuTot > 0 ? aUs/asuTot*100 : 0);
-
-    // Hint de progreso hacia el primer día libre
-    const faltan   = Math.max(0, sabUmbral - sEx);
-    const sabHint  = (sEx < sabUmbral && sEx > 0)
-      ? ` <span style="font-size:0.62rem;color:rgba(255,255,255,0.28)">(faltan ${faltan} para 1.º día)</span>`
-      : '';
-    // Config sáb. (solo si difiere del estándar)
-    const cfgInfo = (sabUmbral !== 10 || sabMult !== 1)
-      ? `<div class="bolsa-row" style="margin-top:4px"><span class="bolsa-lbl" style="font-size:0.65rem">Config sáb.</span><span style="font-size:0.68rem;color:rgba(255,255,255,0.4)">umbral ${sabUmbral} · ×${sabMult} días</span></div>`
-      : '';
-    const extraLabel = isExtra
-      ? '<span style="font-size:0.6rem;color:rgba(255,255,255,0.28);font-weight:400;text-transform:none;letter-spacing:0"> · seguim.</span>' : '';
-
-    grid.innerHTML += `<div class="bolsa-card" style="${isExtra?'border-style:dashed;opacity:0.9':''}">
+  const y = initAnos('bolsaAno', new Date().getFullYear());
+  const grid = document.getElementById('bolsasGrid');
+  const color = (n, c) => n < 0 ? 'var(--red)' : c;
+  const pct = (u, t) => t > 0 ? Math.min(100, u/t*100) : (u ? 100 : 0);
+  const fila = (lbl, v, estilo='') => `<div class="bolsa-row"><span class="bolsa-lbl">${lbl}</span><span class="bolsa-val" style="${estilo}">${v}</span></div>`;
+  grid.innerHTML = getAllMecIds().filter(k => S.mecanicos[k] && !yaNoEsta(k, y+'-01-01')).map(k => {
+    const mec = S.mecanicos[k], b = balance(k, y), isExtra = +k > 5;
+    const faltan = b.umbral - b.sab;
+    const sabHint = (faltan > 0 && b.sab > 0) ? ` <span style="font-size:0.62rem;color:rgba(255,255,255,0.28)">(faltan ${faltan} para 1.º día)</span>` : '';
+    const cfgInfo = (b.umbral !== 10 || b.mult !== 1) ? fila('Config sáb.', `umbral ${b.umbral} · ×${b.mult} días`, 'font-size:0.68rem;color:rgba(255,255,255,0.4)') : '';
+    const extraLabel = isExtra ? '<span style="font-size:0.6rem;color:rgba(255,255,255,0.28);font-weight:400;text-transform:none;letter-spacing:0"> · seguim.</span>' : '';
+    return `<div class="bolsa-card" style="${isExtra?'border-style:dashed;opacity:0.9':''}">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-        <div class="bolsa-name">${mec?.nombre||'Mec '+k}${extraLabel}</div>
-        <button class="bolsa-edit-btn" onclick="openBolsaModal('${k}')">✏️ Ajustar</button>
+        <div class="bolsa-name">${mec.nombre||'Mec '+k}${extraLabel}</div>
+        <button class="bolsa-edit-btn" onclick="openBolsaModal('${k}')">✏️ Reglas</button>
       </div>
-      ${dPend > 0 ? `<div class="bolsa-row" style="background:rgba(46,204,113,0.07);margin:-4px -6px 6px;padding:6px 6px;border-radius:6px;border-bottom:none"><span class="bolsa-lbl" style="color:var(--green);font-weight:700">📌 Días pendientes</span><span class="bolsa-val" style="color:var(--green);font-weight:900">${dPend}</span></div>` : ''}
-      <div class="bolsa-row"><span class="bolsa-lbl">Vacaciones usadas</span><span class="bolsa-val">${vUs}/${vacTot}</span></div>
-      <div class="bar-bg"><div class="bar-fill bar-gold" style="width:${vPct}%"></div></div>
-      <div class="bolsa-row"><span class="bolsa-lbl">Restantes</span><span class="bolsa-val" style="color:var(--green)">${vRe} días</span></div>
-      <div class="bolsa-row" style="margin-top:6px"><span class="bolsa-lbl">Asuntos usados</span><span class="bolsa-val">${aUs}/${asuTot}</span></div>
-      <div class="bar-bg"><div class="bar-fill bar-blue" style="width:${aPct}%"></div></div>
-      <div class="bolsa-row"><span class="bolsa-lbl">Restantes</span><span class="bolsa-val" style="color:var(--blue)">${aRe} días</span></div>
-      ${cfgInfo}
-      <div class="bolsa-row" style="margin-top:6px">
-        <span class="bolsa-lbl">Sáb. extra acumulados</span>
-        <span class="bolsa-val">${sEx}</span>
-      </div>
-      <div class="bolsa-row">
-        <span class="bolsa-lbl">Días libres generados</span>
-        <span class="bolsa-val" style="${sabGen>0?'color:var(--gold)':''}">${sabGen}${sabHint}</span>
-      </div>
-      <div class="bolsa-row"><span class="bolsa-lbl">Libres disfrutados</span><span class="bolsa-val">${sLi}</span></div>
-      <div class="bolsa-row">
-        <span class="bolsa-lbl" style="color:var(--gold)">Disponibles</span>
-        <span class="bolsa-val" style="color:var(--gold)">${sabDisp}${sabDisp>0?' 🎯':''}</span>
-      </div>
-      ${festEx > 0 || festivosDias > 0 ? `
+      ${fila('Vacaciones usadas', `${b.vacUs}/${b.vacTot}`)}
+      <div class="bar-bg"><div class="bar-fill bar-gold" style="width:${pct(b.vacUs,b.vacTot)}%"></div></div>
+      ${b.vacPend ? fila(`de ellos, pendientes de antes`, b.vacPend) : ''}
+      ${fila('Restantes', b.vacRe+' días', 'color:'+color(b.vacRe,'var(--green)'))}
+      <div style="height:6px"></div>
+      ${fila('Asuntos usados', `${b.asuUs}/${b.asuAno}`)}
+      <div class="bar-bg"><div class="bar-fill bar-blue" style="width:${pct(b.asuUs,b.asuAno)}%"></div></div>
+      ${fila('Restantes', b.asuRe+' días', 'color:'+color(b.asuRe,'var(--blue)'))}
       <div style="border-top:1px solid rgba(255,165,0,0.18);margin:8px 0 6px"></div>
-      ${festivosDias > 0 ? `
-      <div class="bolsa-row"><span class="bolsa-lbl">Festivos/Dom. trabajados</span><span class="bolsa-val">${festEx}</span></div>
-      <div class="bolsa-row"><span class="bolsa-lbl">Días libres generados</span><span class="bolsa-val" style="${festGen>0?'color:var(--gold)':''}">${festGen} <span style="font-size:0.62rem;color:rgba(255,255,255,0.28)">(×${festivosDias}/día)</span></span></div>
-      <div class="bolsa-row"><span class="bolsa-lbl">Libres fest./dom. disfrutados</span><span class="bolsa-val">${festDisf}</span></div>
-      <div class="bolsa-row"><span class="bolsa-lbl" style="color:var(--orange)">Disponibles fest./dom.</span><span class="bolsa-val" style="color:var(--orange)">${festDisp}${festDisp>0?' 🎯':''}</span></div>
-      ` : `
-      <div class="bolsa-row"><span class="bolsa-lbl">Festivos/Dom. cobrados</span><span class="bolsa-val" style="color:var(--green)">${festEx} 💰</span></div>
-      `}` : ''}
+      ${cfgInfo}
+      ${fila('Libres pendientes de antes', b.arrastre)}
+      ${fila('Sábados trabajados en '+y, b.sab)}
+      ${fila('Días generados por sábados', b.sabGen+sabHint, b.sabGen>0?'color:var(--gold)':'')}
+      ${b.festDias > 0 ? fila(`Días generados por fest./dom. <span style="font-size:0.62rem">(×${b.festDias})</span>`, b.festGen, b.festGen>0?'color:var(--gold)':'')
+        : (b.fest ? fila('Festivos/Dom. cobrados', b.fest+' 💰', 'color:var(--green)') : '')}
+      ${fila('Días libres disfrutados', b.libDisf)}
+      ${fila('Días libres disponibles', b.libDisp, 'font-weight:900;color:'+color(b.libDisp,'var(--gold)'))}
     </div>`;
-  });
+  }).join('');
 }
 
 function openBolsaModal(mecId){
   editBolsaMecId = mecId;
   const mec = S.mecanicos[mecId];
-  const b   = S.bolsas[mecId] || {};
   document.getElementById('bolsaModalTitle').textContent = mec?.nombre||'Mec '+mecId;
-  document.getElementById('bEditPend').value      = b.diasPendientes   || 0;
-  document.getElementById('bEditVac').value       = b.vacacionesUsadas || 0;
-  document.getElementById('bEditAsu').value       = b.asuntosUsados    || 0;
-  document.getElementById('bEditSabLib').value    = b.diasLibreSabado  || 0;
   document.getElementById('bEditSabUmbral').value  = mec?.sabUmbral    ?? 10;
   document.getElementById('bEditSabMult').value    = mec?.sabMult     ?? 1;
   document.getElementById('bEditFestDias').value   = mec?.festivosDias ?? 0;
-  document.getElementById('bEditFestDisf').value   = b.festivosDisfrutados || 0;
   document.getElementById('bolsaModal').style.display = 'flex';
 }
 function saveBolsaEdit(){
   if(!editBolsaMecId) return;
   const k = editBolsaMecId;
-  ensureBolsa(k);
-  S.bolsas[k].diasPendientes   = +document.getElementById('bEditPend').value||0;
-  S.bolsas[k].vacacionesUsadas = +document.getElementById('bEditVac').value||0;
-  S.bolsas[k].asuntosUsados    = +document.getElementById('bEditAsu').value||0;
-  S.bolsas[k].diasLibreSabado  = +document.getElementById('bEditSabLib').value||0;
   // Parámetros sábados: se guardan en mecanicos (son config del mecánico)
   if(!S.mecanicos[k]) S.mecanicos[k] = {};
   S.mecanicos[k].sabUmbral    = +document.getElementById('bEditSabUmbral').value ?? 10;
   S.mecanicos[k].sabMult      = +document.getElementById('bEditSabMult').value   ?? 1;
   S.mecanicos[k].festivosDias = +document.getElementById('bEditFestDias').value  ?? 0;
-  S.bolsas[k].festivosDisfrutados = +document.getElementById('bEditFestDisf').value || 0;
-  fbSet('bolsas', S.bolsas);
+
   fbSet('mecanicos', S.mecanicos);
   closeModal('bolsaModal');
   renderBolsas();
@@ -1572,8 +1550,7 @@ function addSabado(){
     // Sin mecánicos = sábado libre para todos (no se trabaja)
     if(!confirm('¿Registrar el sábado '+fecha+' SIN mecánicos? Significa que ese sábado libráis todos (no se trabaja).'+((S.sabados[fecha]?.mecanicos||[]).length?'\n\nSe quitarán los mecánicos ya registrados ese día.':''))) return;
     S.sabados[fecha] = { libre:true };
-    recalcSabadosExtra();
-    fbSet('sabados',S.sabados); fbSet('bolsas',S.bolsas);
+    fbSet('sabados',S.sabados);
     renderSabados(); renderCalendar();
     showToast('Sábado libre registrado');
     _limpiarTurnosForm('sab');
@@ -1585,8 +1562,7 @@ function addSabado(){
   const tur = _leerTurnosForm('sab');
   if(tur.length) entrada.turnos = tur;
   S.sabados[fecha] = entrada;
-  recalcSabadosExtra();
-  fbSet('sabados',S.sabados); fbSet('bolsas',S.bolsas);
+  fbSet('sabados',S.sabados);
   renderSabados();
   renderCalendar();
   showToast('Sábado registrado');
@@ -1616,20 +1592,10 @@ function toggleTurnoDia(nodo, fecha, turno){
   fbSet(nodo, src);
   renderSabados();
 }
-function recalcSabadosExtra(){
-  const c={};
-  getAllMecIds().forEach(k=>{ c[k]=0; });
-  Object.entries(S.sabados).forEach(([fecha, s])=>{
-    if(S.festivos[fecha]) return; // sábado festivo → no computa como sábado extra
-    (s.mecanicos||[]).forEach(m=>{ const k=String(m); if(c[k]!==undefined) c[k]++; });
-  });
-  getAllMecIds().forEach(k=>{ ensureBolsa(k); S.bolsas[k].sabadosExtra=c[k]||0; });
-}
 function deleteSabado(fecha){
   if(!confirm('¿Eliminar el sábado '+fecha+'?')) return;
   delete S.sabados[fecha];
-  recalcSabadosExtra();
-  fbSet('sabados',S.sabados); fbSet('bolsas',S.bolsas);
+  fbSet('sabados',S.sabados);
   renderSabados();
   renderCalendar();
   showToast('Eliminado');
@@ -1659,9 +1625,7 @@ function addFestivo(){
   const turF = _leerTurnosForm('fest');
   if(turF.length) fEntrada.turnos = turF;
   S.festivos[fecha] = fEntrada;
-  recalcSabadosExtra(); // re-excluir si el festivo es sábado
-  recalcAllBolsas();
-  fbSet('festivos',S.festivos); fbSet('sabados',S.sabados); fbSet('bolsas',S.bolsas);
+  fbSet('festivos',S.festivos); fbSet('sabados',S.sabados);
   renderSabados();
   renderCalendar();
   showToast('Festivo registrado');
@@ -1705,7 +1669,6 @@ function addFestivoOficial(){
   if(!S.festivos[fecha]) S.festivos[fecha] = {};
   S.festivos[fecha].oficial = true;
   fbSet('festivos', S.festivos);
-  recalcAllBolsas();
   renderFestivosOficial();
   document.getElementById('addFestivoOficial').value = '';
   showToast('✅ Festivo añadido');
@@ -1716,7 +1679,6 @@ function deleteFestivoOficial(fecha){
   delete S.festivos[fecha].oficial;
   if(!Object.keys(S.festivos[fecha]).length) delete S.festivos[fecha];
   fbSet('festivos', S.festivos);
-  recalcAllBolsas();
   renderFestivosOficial();
   showToast('Festivo eliminado');
 }
@@ -1728,7 +1690,6 @@ function cargarFestivos2026(){
     S.festivos[f].oficial = true;
   });
   fbSet('festivos', S.festivos);
-  recalcAllBolsas();
   renderFestivosOficial();
   showToast('✅ Festivos 2026 cargados');
 }
@@ -1737,9 +1698,7 @@ function cargarFestivos2026(){
 function deleteFestivo(fecha){
   if(!confirm('¿Eliminar el festivo '+fecha+'?')) return;
   delete S.festivos[fecha];
-  recalcSabadosExtra(); // el sábado vuelve a contar si aplica
-  recalcAllBolsas();
-  fbSet('festivos',S.festivos); fbSet('bolsas',S.bolsas);
+  fbSet('festivos',S.festivos);
   renderSabados();
   renderCalendar();
   showToast('Festivo eliminado');
@@ -2043,18 +2002,17 @@ function addAusencia(){
 
   const days = countWeekdays(desde, hasta);
   const warn = document.getElementById('ausWarn');
-  const vacTot = S.config.vacTotal||22;
-  const asuTot = S.config.asuTotal||4;
+  const bal = balance(mecId, +desde.slice(0,4));
 
   warn.style.display='none';
   if(tipo==='vacaciones'){
-    const rem = vacTot - (S.bolsas[mecId]?.vacacionesUsadas||0);
+    const rem = bal.vacRe;
     if(days>rem){
       warn.textContent=`⚠️ ${S.mecanicos[mecId]?.nombre} tiene solo ${rem} día(s) de vacaciones restantes. Estás añadiendo ${days} días laborables.`;
       warn.style.display='block';
     }
   } else if(tipo==='asunto'){
-    const rem = asuTot - (S.bolsas[mecId]?.asuntosUsados||0);
+    const rem = bal.asuRe;
     if(days>rem){
       warn.textContent=`⚠️ ${S.mecanicos[mecId]?.nombre} tiene solo ${rem} asunto(s) restante(s). Estás añadiendo ${days} días laborables.`;
       warn.style.display='block';
@@ -2067,7 +2025,6 @@ function addAusencia(){
 
   fbSet('ausencias',S.ausencias);
   fbSet('dias',S.dias);
-  recalcAllBolsas();
 
   document.getElementById('ausDesde').value='';
   document.getElementById('ausHasta').value='';
@@ -2087,7 +2044,6 @@ function deleteAusencia(id){
   delete S.ausencias[id];
   fbSet('ausencias',S.ausencias);
   fbSet('dias',S.dias);
-  recalcAllBolsas();
   renderAusencias();
   renderCalendar();
   showToast('Ausencia eliminada');
@@ -2260,7 +2216,6 @@ function saveWeekBulk(){
     aplicados++;
   }
   fbSet('dias', S.dias);
-  recalcAllBolsas();
   closeModal('weekModal');
   renderCalendar();
   const nom = S.mecanicos[weekEditMecId]?.nombre || '';
